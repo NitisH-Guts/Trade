@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+# the skills write their working files here (watchlist, plans, orders)
+/trader/
