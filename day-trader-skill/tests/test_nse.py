@@ -257,6 +257,51 @@ class Chain(InTmp):
         self.assertIn("entry %s1227.80" % RUPEE, out)
         self.assertNotIn("2026-10-20", out)   # Dussehra is not a session
 
+    def test_time_machine_nets_out_the_charges(self):
+        self.plan()
+        code, out, err = run(tm, ["run", "--offline", REL, "--now", "2026-10-19 09:50", "--qty", "40"])
+        self.assertEqual(code, 0, err)
+        self.assertIn("Average R: +0.027", out)
+        self.assertIn("Average R after charges: -0.103, for 40 shares (--qty)", out)
+        self.assertIn("%s64.63 (brokerage %s40.00" % (RUPEE, RUPEE), out)
+        self.assertIn("After charges the average R is -0.103", out)
+        self.assertIn("Average R +0.054. After charges -0.076.", out)
+        self.write("trader/config.json", {"max_loss_per_trade_usd": 1000, "charges_broker": "zerodha"})
+        code, out, err = run(tm, ["run", "--offline", REL, "--now", "2026-10-19 09:50"])
+        self.assertIn("for 80 shares (%s1,000 of risk at the stop, your max loss per trade)" % RUPEE, out)
+        self.assertIn("Zerodha's rates", out)
+
+    def test_charges(self):
+        ch = size.nse_charges(30 * 1227.80, 30 * 1215.35)
+        self.assertEqual((ch["brokerage"], ch["stt"], ch["stamp"], ch["gst"], ch["total"]),
+                         (40.0, 9.12, 1.11, 7.62, 60.16))
+        self.assertEqual(size.nse_charges(2000, 2000)["brokerage"], 10.0)     # Rs 5 floor an order (0.1 % = 2)
+        self.assertEqual(size.nse_charges(10000, 10000, "zerodha")["brokerage"], 6.0)   # 0.03 %
+        self.assertEqual(size.nse_charges(10000, 10000, "none")["brokerage"], 0.0)
+        for m in (risk, ticket, tm):   # the same block in every script that counts charges
+            self.assertEqual(m.nse_charges(30 * 1227.80, 30 * 1215.35), ch, m.__name__)
+        with self.assertRaises(ValueError):
+            size.charges_broker({"charges_broker": "robinhood"})
+
+    def test_max_loss_includes_charges_when_it_binds(self):
+        self.plan()
+        self.write("trader/config.json", {"budget": 500000, "max_loss_per_trade_usd": 500, "max_order_usd": 100000})
+        code, out, err = run(size, ["--now", "2026-10-19 09:50"])
+        self.assertEqual(code, 0, err)
+        # 40 shares would risk 498.00 at the stop, but 498.00 + 64.48 charges is over 500: 35 fit
+        self.assertIn("Size: 35 shares", out)
+        self.assertIn("max loss, charges included", out)
+        self.write("trader/config.json", {"budget": 500000, "max_loss_per_trade_usd": 20, "max_order_usd": 100000})
+        code, out, err = run(size, ["--now", "2026-10-19 09:50"])
+        self.assertIn("plus about %s" % RUPEE, out + err)
+
+    def test_us_trades_have_no_charges(self):
+        size.set_market(False)
+        s = size.size_trade({"symbol": "TSLA", "entry": 360, "stop": 358, "target": 364}, {"budget": 5000,
+                            "max_loss_per_trade_usd": 50})
+        self.assertIsNone(s["charges"])
+        self.assertEqual(s["max_loss"], s["loss_at_stop"])
+
     def test_budget_risk_broker_in_rupees(self):
         self.plan()
         self.write("trader/config.json", {"budget": 50000, "max_loss_per_trade_usd": 500, "max_order_usd": 40000,
@@ -265,6 +310,11 @@ class Chain(InTmp):
         self.assertEqual(code, 0, err)
         self.assertIn("Size: 30 shares of RELIANCE.NS = %s36,834 at %s1227.80" % (RUPEE, RUPEE), out)
         self.assertIn("Flat by 15:15 IST", out)
+        # Groww's charges for 30 shares in at 1227.80 and out at the stop 1215.35: 2 x Rs 20 brokerage,
+        # STT 9.12, exchange 2.18, SEBI 0.07, IPFT 0.07, stamp 1.11, GST 7.62
+        self.assertIn("Charges for the round trip at the stop: %s60.16 (brokerage %s40.00, STT %s9.12"
+                      % (RUPEE, RUPEE, RUPEE), out)
+        self.assertIn("Max loss with charges: %s373.50 + %s60.16 = %s433.66" % (RUPEE, RUPEE, RUPEE), out)
         with open("trader/orders.json", encoding="utf-8") as fh:
             order = json.load(fh)["orders"][0]
         self.assertEqual(order["symbol"], "RELIANCE.NS")
@@ -273,7 +323,7 @@ class Chain(InTmp):
 
         code, out, _ = run(risk, ["--now", "2026-10-19 09:50"])
         self.assertEqual(code, 0, out)
-        self.assertIn("max loss %s373.50 (limit %s500)" % (RUPEE, RUPEE), out)
+        self.assertIn("max loss %s433.66 with charges (limit %s500)" % (RUPEE, RUPEE), out)
         self.assertIn("at 2026-10-19 09:50 IST", out)
         self.assertNotIn("$", out)
         for when, why in (("2026-10-19 09:20", "no new entries before 09:30 IST"),
@@ -285,8 +335,12 @@ class Chain(InTmp):
 
         run(risk, ["--now", "2026-10-19 09:50"])
         code, out, _ = run(ticket, ["show", "--now", "2026-10-19 09:51"])
-        self.assertIn("max loss about %s373.50 if the stop fills at %s1215.35" % (RUPEE, RUPEE), out)
-        self.assertIn("Alpaca does not trade NSE (.NS) stocks", out)
+        self.assertIn("max loss about %s433.66 with charges if the stop fills at %s1215.35" % (RUPEE, RUPEE), out)
+        self.assertIn("ORDER 1 of 1, NSE, Groww (you place it in the Groww app)", out)
+        self.assertIn("1. BUY 30 RELIANCE on NSE, Intraday (MIS), Market.", out)
+        self.assertIn("2. Once it fills: SELL 30 RELIANCE, Intraday, Stop loss (SL-M), trigger %s1215.35." % RUPEE, out)
+        self.assertIn("3. And SELL 30 RELIANCE, Intraday, Limit %s1240.25 (the target)." % RUPEE, out)
+        self.assertNotIn("waiting for your yes", out)
         self.assertNotIn("place_stock_order with exactly", out)
         code, _, err = run(ticket, ["approve", "--index", "1", "--reply", "yes", "--now", "2026-10-19 09:51"])
         self.assertEqual(code, 1)
@@ -321,6 +375,61 @@ class Chain(InTmp):
         self.assertIn("RELIANCE.NS %s1170.50 (-1.18%% vs prev close %s1184.50)" % (RUPEE, RUPEE), out)
         code, out, _ = run(alerts, ["quote", "RELIANCE.NS", "--source", "stooq", "--offline", NSE])
         self.assertIn("Stooq has no NSE quotes", out)
+
+
+GROWW = os.path.join(NSE, "groww")
+groww = load("trader-broker", "groww")
+
+
+class Groww(InTmp):
+    """Real answers from the Groww connector, saved by Claude, turned into the skills' own files."""
+
+    def test_prices_keep_nse_quotes_as_ns_symbols(self):
+        code, out, err = run(groww, ["prices", os.path.join(GROWW, "ltp.json"), "--symbols", "RELIANCE.NS,M&M.NS"])
+        self.assertEqual(code, 0, err)
+        with open("trader/prices.json", encoding="utf-8") as fh:
+            doc = json.load(fh)
+        self.assertEqual(doc["prices"], {"RELIANCE.NS": 1349.1, "M&M.NS": 3428.2})   # BSE and look-alikes left out
+        self.assertEqual(doc["detail"]["RELIANCE.NS"]["time"], "2026-12-02T19:56:28Z")   # 01:26:28 IST
+        self.assertEqual(doc["source"], "groww")
+        p, t, fresh = size.fresh_price(doc, "RELIANCE.NS", datetime.datetime(2026, 12, 2, 20, 0))
+        self.assertEqual((p, fresh), (1349.1, True))
+
+    def test_account_cash_and_positions(self):
+        code, out, err = run(groww, ["account", os.path.join(GROWW, "margin-empty.json"), "--positions",
+                                     os.path.join(GROWW, "positions-empty.json")])
+        self.assertEqual(code, 0, err)
+        self.assertIn("Groww cash %s0.00" % RUPEE, out)
+        self.assertIn("size every trade to 0 shares", out)
+        with open("trader/portfolio.json", encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh)["positions"], [])
+        rows = groww.groww_positions({"positions": [
+            {"trading_symbol": "M&M", "exchange": "NSE", "product": "MIS", "quantity": 10, "credit_quantity": 10,
+             "credit_price": 3391.6, "debit_quantity": 0, "debit_price": 0, "net_price": 3391.6},
+            {"trading_symbol": "500520", "exchange": "BSE", "quantity": 5}]})
+        self.assertEqual([(r["ticker"], r["shares"], r["price"]) for r in rows], [("M&M.NS", 10, 3391.6)])
+
+    def test_candles_become_a_chart_the_entry_timer_reads(self):
+        code, out, err = run(groww, ["candles", "RELIANCE.NS", os.path.join(GROWW, "candles-RELIANCE.NS-2026-12-02.json")])
+        self.assertEqual(code, 0, err)
+        self.assertIn("Wrote 72 Groww 5-minute bars for RELIANCE.NS, 2026-12-02 09:15 to 2026-12-02 15:10 IST", out)
+        code, out, err = run(entry, ["check", "RELIANCE.NS", "--now", "2026-12-02 15:00", "--offline",
+                                     "trader/groww/RELIANCE.NS.json"])
+        self.assertIn("(Groww, the exchange's candles)", out)
+        self.assertIn("Opening range 9:15-9:30: high %s1368.00, low %s1347.40 (3 of 3 bars)" % (RUPEE, RUPEE), out)
+        self.assertIn("EXPIRED", out)
+
+    def test_fill_reads_grows_average_price(self):
+        pos = {"result": {"positions": [{"trading_symbol": "RELIANCE", "exchange": "NSE", "product": "MIS",
+                                         "quantity": 30, "credit_quantity": 30, "credit_price": 1227.9,
+                                         "debit_quantity": 0, "debit_price": 0, "net_price": 1227.9}]}}
+        self.write("pos.json", pos)
+        code, out, err = run(groww, ["fill", "RELIANCE.NS", "pos.json"])
+        self.assertEqual(code, 0, err)
+        self.assertIn("fill --symbol RELIANCE.NS --side buy --qty 30 --price 1227.90", out)
+        code, _, err = run(groww, ["fill", "RELIANCE.NS", "pos.json", "--side", "sell"])
+        self.assertEqual(code, 1)
+        self.assertIn("no sell fill", err)
 
 
 class Others(InTmp):

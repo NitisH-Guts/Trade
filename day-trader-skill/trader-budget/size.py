@@ -163,6 +163,51 @@ def print(*args, **kw):  # noqa: A001 - every line this script prints passes thr
     builtins.print(*[rupees(a) for a in args], **kw)
 
 
+# ---------------------------------------------------------------- NSE charges
+# What an NSE intraday (MIS) round trip costs on top of the move, in rupees, from the
+# broker's and the exchange's published rates as of 2026 (check your own contract note):
+#   brokerage   per executed order: Groww min(Rs 20, 0.1 %) but at least Rs 5,
+#               Zerodha min(Rs 20, 0.03 %); "none" leaves brokerage and GST on it out
+#   STT         0.025 % of the sell value
+#   exchange    NSE transaction charge 0.00297 % of the turnover (buy + sell)
+#   SEBI fee    Rs 10 a crore of turnover;  IPFT  Rs 10 a crore of turnover
+#   stamp duty  0.003 % of the buy value
+#   GST         18 % of brokerage + exchange + SEBI + IPFT
+# Pick the broker with "charges_broker" in trader/config.json (default "groww").
+CHARGE_BROKERS = {"groww": (0.001, 20.0, 5.0), "zerodha": (0.0003, 20.0, 0.0), "none": (0.0, 0.0, 0.0)}
+
+
+def charges_broker(cfg=None):
+    name = str((cfg or {}).get("charges_broker") or "groww").strip().lower()
+    if name not in CHARGE_BROKERS:
+        raise ValueError("charges_broker %r: use one of %s" % (name, ", ".join(sorted(CHARGE_BROKERS))))
+    return name
+
+
+def nse_charges(buy_value, sell_value, broker="groww"):
+    """Round-trip charges in rupees for an NSE intraday trade: {part: rupees, ..., "total": rupees}."""
+    pct, cap, floor = CHARGE_BROKERS[broker]
+    buy_value, sell_value = float(buy_value or 0), float(sell_value or 0)
+    turnover = buy_value + sell_value
+    brokerage = sum(min(cap, max(floor, pct * v)) for v in (buy_value, sell_value) if v > 0)
+    parts = {"brokerage": brokerage, "stt": 0.00025 * sell_value, "exchange": 0.0000297 * turnover,
+             "sebi": 0.000001 * turnover, "ipft": 0.000001 * turnover, "stamp": 0.00003 * buy_value}
+    parts["gst"] = 0.18 * (brokerage + parts["exchange"] + parts["sebi"] + parts["ipft"])
+    out = {k: round(v, 2) for k, v in parts.items()}
+    out["total"] = round(sum(parts.values()), 2)
+    out["broker"] = broker
+    return out
+
+
+def charges_words(ch):
+    """'₹23.73 (brokerage ₹10.00, STT ₹2.98, ...; Groww's rates)'"""
+    return "%s (brokerage %s, STT %s, exchange %s, SEBI %s, IPFT %s, stamp %s, GST %s; %s rates as of 2026, " \
+           "check your contract note)" % tuple(
+               ["₹{:,.2f}".format(ch[k]) for k in ("total", "brokerage", "stt", "exchange", "sebi", "ipft",
+                                                   "stamp", "gst")]
+               + [{"groww": "Groww's", "zerodha": "Zerodha's", "none": "no-brokerage"}[ch["broker"]]])
+
+
 class SizeError(Exception):
     pass
 
@@ -450,9 +495,18 @@ def size_trade(plan, cfg, budget=None, limit=None, price=None, cash=None, today=
 
     limits = []
     max_loss = _f(c.get("max_loss_per_trade_usd"))
+    try:
+        broker = charges_broker(c) if MARKET == "NSE" else None
+    except ValueError as e:
+        raise SizeError(str(e))
     if max_loss:
-        limits.append({"name": "max loss", "usd": max_loss, "per": risk, "shares": shares_for(max_loss, risk),
-                       "how": "%s max loss / %s risk a share" % (money(max_loss), _px(risk))})
+        n = shares_for(max_loss, risk)
+        how = "%s max loss / %s risk a share" % (money(max_loss), _px(risk))
+        if broker:   # NSE: the loss at the stop plus the round trip's charges has to fit the max loss
+            while n > 0 and n * risk + nse_charges(n * ref, n * stop, broker)["total"] > max_loss + 0.005:
+                n -= 1
+            how = "%s max loss, charges included / %s risk a share" % (money(max_loss), _px(risk))
+        limits.append({"name": "max loss", "usd": max_loss, "per": risk, "shares": n, "how": how})
     cap_pct = _f(c.get("max_position_pct"))
     if cap_pct:
         cap = round(budget * cap_pct / 100.0, 2)
@@ -471,9 +525,15 @@ def size_trade(plan, cfg, budget=None, limit=None, price=None, cash=None, today=
         l["binds"] = l["name"] == bound[0]
     cost = round(qty * ref, 2)
     loss = round(qty * risk_c / 100.0, 2)
+    ch = nse_charges(qty * ref, qty * stop, broker) if broker and qty else None
     refusal = None
     if qty == 0:
-        if bound[0] == "max loss":
+        if bound[0] == "max loss" and broker:
+            one = nse_charges(ref, stop, broker)["total"]
+            refusal = ("one share risks %s (entry %s minus stop %s) plus about %s in charges, more than your "
+                       "%s max loss per trade. No order. Skip this trade, or plan a closer stop with trader-exit."
+                       % (money(risk), _px(ref), _px(stop), money(one), money(max_loss)))
+        elif bound[0] == "max loss":
             refusal = ("one share risks %s (entry %s minus stop %s), more than your %s max loss per trade. "
                        "No order. Skip this trade, or plan a closer stop with trader-exit."
                        % (money(risk), _px(ref), _px(stop), money(max_loss)))
@@ -495,7 +555,8 @@ def size_trade(plan, cfg, budget=None, limit=None, price=None, cash=None, today=
         "stop_label": plan.get("stop_label", ""), "target_label": plan.get("target_label", ""),
         "budget": budget, "cash_buffer_pct": buf_pct, "cash_buffer": cash_buffer, "cash_available": available,
         "max_loss_per_trade_usd": max_loss, "limits": limits, "qty": qty, "bound_by": bound[0],
-        "cost": cost, "max_loss": loss, "flat_by": nse_flat_by(plan.get("flat_by") or c.get("flat_by")),
+        "cost": cost, "max_loss": round(loss + (ch["total"] if ch else 0), 2), "loss_at_stop": loss,
+        "charges": ch, "flat_by": nse_flat_by(plan.get("flat_by") or c.get("flat_by")),
         "order_type": "limit" if limit is not None else "market", "refusal": refusal,
     }
 
@@ -520,7 +581,9 @@ def bracket_order(s):
            % (setup, s["symbol"], s["qty"], {"max loss": "%s max loss per trade" % money(s["max_loss_per_trade_usd"] or 0),
                                              "position cap": "position cap", "max order": "max order",
                                              "cash": "cash after the buffer"}[s["bound_by"]],
-              s["qty"], _px(s["risk_per_share"]), money(s["max_loss"])))
+              s["qty"], _px(s["risk_per_share"]), money(s["loss_at_stop"])))
+    if s.get("charges"):
+        why += " + %s charges = %s" % (money(s["charges"]["total"]), money(s["max_loss"]))
     o.update({
         "order_class": "bracket",
         "take_profit_limit_price": _price(s["target"]),
@@ -560,7 +623,12 @@ def plan_report(s, order, notes=()):
         return "\n".join(lines)
     lines.append("Size: %d shares of %s = %s at %s. Max loss at the stop: %d x %s = %s."
                  % (s["qty"], s["symbol"], money(s["cost"]), _px(s["entry"]), s["qty"],
-                    _px(s["risk_per_share"]), money(s["max_loss"])))
+                    _px(s["risk_per_share"]), money(s["loss_at_stop"])))
+    if s.get("charges"):
+        lines.append("Charges for the round trip at the stop: %s." % charges_words(s["charges"]))
+        lines.append("Max loss with charges: %s + %s = %s (your limit %s)."
+                     % (money(s["loss_at_stop"]), money(s["charges"]["total"]), money(s["max_loss"]),
+                        money(s["max_loss_per_trade_usd"] or 0)))
     lines.append("A stop is an order, not a promise: in a fast market it can fill below %s." % _px(s["stop"]))
     lines.append("")
     lines.append("Proposed bracket order (place_stock_order arguments, nothing has been placed):")

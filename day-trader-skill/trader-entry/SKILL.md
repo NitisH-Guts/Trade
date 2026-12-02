@@ -142,6 +142,11 @@ National Stock Exchange of India's rules. Every other symbol keeps the New York 
   entries before 09:30 or after 15:00 IST; config times are IST for a `.NS` symbol, and nothing
   triggers at or after 15:15.
 - `watchlist` checks each row on its own exchange's clock.
+- Groww's candles are the exchange's own (Yahoo's free bars can be a few paise off and drop bars). With
+  the Groww connector, for the stock you trade: call `fetch_historical_candle_data(company_name=...,
+  interval_in_minutes=5, start_date=TODAY, end_date=TODAY)`, save the answer as JSON, run
+  `python3 "${CLAUDE_SKILL_DIR}/../trader-broker/groww.py" candles RELIANCE.NS FILE`, then
+  `entry.py check RELIANCE.NS --offline trader/groww/RELIANCE.NS.json`. The report says "Groww".
 
 ## What it never does
 

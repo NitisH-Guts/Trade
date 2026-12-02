@@ -521,6 +521,8 @@ def evaluate(chart, now_utc, setup="orb", or_minutes=15, interval="5m", level=No
            "prev_close": chart.get("prev_close"), "calendar_known": day.year in calendar_years(), "_bars": []}
     dt = chart.get("data_time")
     res["data_time"] = to_eastern(utc_of(dt)).strftime("%Y-%m-%d %H:%M:%S") if dt else None
+    if (chart.get("meta") or {}).get("source") == "groww":
+        res["source"] = "groww"
     ok, why = trading_day(day)
     if not ok:
         res.update(status="no-data", phase="closed", reason="the %s is closed today (%s)" % (exch(), why),
@@ -690,8 +692,9 @@ def describe(res):
     """Plain lines for a person."""
     when = datetime.datetime.strptime(res["now"], "%Y-%m-%d %H:%M:%S")
     bars = "5-minute" if res["interval"] == "5m" else "1-minute"
-    head = "%s  %s %s %s  %s on %s bars (Yahoo, free, can lag)" % (
-        res["symbol"], when.strftime("%a %Y-%m-%d"), when.strftime("%H:%M"), tz(), setup_name(res), bars)
+    head = "%s  %s %s %s  %s on %s bars (%s)" % (
+        res["symbol"], when.strftime("%a %Y-%m-%d"), when.strftime("%H:%M"), tz(), setup_name(res), bars,
+        "Groww, the exchange's candles" if res.get("source") == "groww" else "Yahoo, free, can lag")
     if res.get("data_time") and res["data_time"] <= res["now"] and res["data_time"][:10] == res["date"]:
         head += ", data to %s" % res["data_time"][11:]
     out = [head]

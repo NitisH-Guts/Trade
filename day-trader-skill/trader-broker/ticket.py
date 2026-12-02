@@ -134,6 +134,51 @@ def print(*args, **kw):  # noqa: A001 - every line this script prints passes thr
     builtins.print(*[rupees(a) for a in args], **kw)
 
 
+# ---------------------------------------------------------------- NSE charges
+# What an NSE intraday (MIS) round trip costs on top of the move, in rupees, from the
+# broker's and the exchange's published rates as of 2026 (check your own contract note):
+#   brokerage   per executed order: Groww min(Rs 20, 0.1 %) but at least Rs 5,
+#               Zerodha min(Rs 20, 0.03 %); "none" leaves brokerage and GST on it out
+#   STT         0.025 % of the sell value
+#   exchange    NSE transaction charge 0.00297 % of the turnover (buy + sell)
+#   SEBI fee    Rs 10 a crore of turnover;  IPFT  Rs 10 a crore of turnover
+#   stamp duty  0.003 % of the buy value
+#   GST         18 % of brokerage + exchange + SEBI + IPFT
+# Pick the broker with "charges_broker" in trader/config.json (default "groww").
+CHARGE_BROKERS = {"groww": (0.001, 20.0, 5.0), "zerodha": (0.0003, 20.0, 0.0), "none": (0.0, 0.0, 0.0)}
+
+
+def charges_broker(cfg=None):
+    name = str((cfg or {}).get("charges_broker") or "groww").strip().lower()
+    if name not in CHARGE_BROKERS:
+        raise ValueError("charges_broker %r: use one of %s" % (name, ", ".join(sorted(CHARGE_BROKERS))))
+    return name
+
+
+def nse_charges(buy_value, sell_value, broker="groww"):
+    """Round-trip charges in rupees for an NSE intraday trade: {part: rupees, ..., "total": rupees}."""
+    pct, cap, floor = CHARGE_BROKERS[broker]
+    buy_value, sell_value = float(buy_value or 0), float(sell_value or 0)
+    turnover = buy_value + sell_value
+    brokerage = sum(min(cap, max(floor, pct * v)) for v in (buy_value, sell_value) if v > 0)
+    parts = {"brokerage": brokerage, "stt": 0.00025 * sell_value, "exchange": 0.0000297 * turnover,
+             "sebi": 0.000001 * turnover, "ipft": 0.000001 * turnover, "stamp": 0.00003 * buy_value}
+    parts["gst"] = 0.18 * (brokerage + parts["exchange"] + parts["sebi"] + parts["ipft"])
+    out = {k: round(v, 2) for k, v in parts.items()}
+    out["total"] = round(sum(parts.values()), 2)
+    out["broker"] = broker
+    return out
+
+
+def charges_words(ch):
+    """'₹23.73 (brokerage ₹10.00, STT ₹2.98, ...; Groww's rates)'"""
+    return "%s (brokerage %s, STT %s, exchange %s, SEBI %s, IPFT %s, stamp %s, GST %s; %s rates as of 2026, " \
+           "check your contract note)" % tuple(
+               ["₹{:,.2f}".format(ch[k]) for k in ("total", "brokerage", "stt", "exchange", "sebi", "ipft",
+                                                   "stamp", "gst")]
+               + [{"groww": "Groww's", "zerodha": "Zerodha's", "none": "no-brokerage"}[ch["broker"]]])
+
+
 # ---------------------------------------------------------------- time (New York, no tz files)
 
 def _nth_sunday(year, month, n):
@@ -271,8 +316,31 @@ def _p(v):
 
 
 NSE_NO_ALPACA = ("Alpaca does not trade NSE (.NS) stocks, so Claude sends nothing for this one. Place it "
-                 "yourself with your Indian broker, then record the fill: ticket.py fill --symbol %s "
+                 "yourself in Groww (or your Indian broker), then record the fill: ticket.py fill --symbol %s "
                  "--side %s --qty Q --price P")
+
+
+def groww_steps(order):
+    """How to place an NSE order in the Groww app, step by step: the Groww connector reads prices,
+    cash and positions but has no tool that places an order."""
+    sym = str(order.get("symbol") or "").upper()
+    name = sym[:-3] if sym.endswith(".NS") else sym
+    qty = _str_num(order.get("qty"))
+    side = str(order.get("side") or "buy").upper()
+    typ = str(order.get("type") or "market")
+    how = "Limit %s" % _p(order["limit_price"]) if typ == "limit" and order.get("limit_price") else "Market"
+    out = ["Place it yourself in the Groww app (the Groww connector reads prices, cash and positions; it "
+           "cannot place orders):",
+           "  1. %s %s %s on NSE, Intraday (MIS), %s." % (side, qty, name, how)]
+    if order.get("stop_loss_stop_price") is not None:
+        out.append("  2. Once it fills: SELL %s %s, Intraday, Stop loss (SL-M), trigger %s."
+                   % (qty, name, _p(order["stop_loss_stop_price"])))
+    if order.get("take_profit_limit_price") is not None:
+        out.append("  3. And SELL %s %s, Intraday, Limit %s (the target). When one of the two sells fills, cancel "
+                   "the other at once, or it can open a short." % (qty, name, _p(order["take_profit_limit_price"])))
+    out.append("Then say it filled: Claude reads the fill from Groww (get_my_trading_positions_today, groww.py "
+               "fill) and records it with ticket.py fill.")
+    return out
 
 
 def alpaca_cannot(order, cfg):
@@ -302,7 +370,21 @@ def max_loss(order):
     if not entry:
         return None, stop
     risk = abs(entry - stop)
-    return round(q * int(round(risk * 100)) / 100.0, 2), stop
+    loss = round(q * int(round(risk * 100)) / 100.0, 2)
+    if MARKET == "NSE":   # what the budget did: the round trip's charges are part of the loss
+        try:
+            broker = charges_broker(_cfg_for_charges())
+        except ValueError:
+            broker = "groww"
+        loss = round(loss + nse_charges(q * entry, q * stop, broker)["total"], 2)
+    return loss, stop
+
+
+CHARGES_CFG = {}   # the config this run read (its "charges_broker")
+
+
+def _cfg_for_charges():
+    return CHARGES_CFG
 
 
 def plain_parts(order):
@@ -323,8 +405,8 @@ def plain_parts(order):
             parts.append("take-profit %s" % _p(order["take_profit_limit_price"]))
         loss, stop = max_loss(order)
         if loss is not None:
-            parts.append("max loss about %s if the stop fills at %s (it can fill worse in a fast market)"
-                         % (_money(loss), _p(stop)))
+            parts.append("max loss about %s%s if the stop fills at %s (it can fill worse in a fast market)"
+                         % (_money(loss), " with charges" if MARKET == "NSE" else "", _p(stop)))
         return parts
     if order.get("notional") is not None:
         what = "%s of %s" % (_money(order["notional"]), sym)
@@ -450,6 +532,8 @@ def render(order, idx, total, cfg, risk, state, today):
     paper = cfg.get("paper", True)
     acct = "PAPER account" if paper else "LIVE ACCOUNT, REAL MONEY"
     lines = ["ORDER %d of %d, %s, %s" % (idx, total, acct, "Interactive Brokers" if broker == "ibkr" else "Alpaca")]
+    if alpaca_cannot(order, cfg):
+        lines = ["ORDER %d of %d, NSE, Groww (you place it in the Groww app)" % (idx, total)]
     for part in plain_parts(order):
         lines.append("  " + part)
     if order.get("why"):
@@ -458,7 +542,11 @@ def render(order, idx, total, cfg, risk, state, today):
     for w in (rv or {}).get("warnings", []):
         lines.append("  note: " + w)
     if alpaca_cannot(order, cfg):
-        lines.append("  " + NSE_NO_ALPACA % (order.get("symbol"), order.get("side")))
+        lines = [x.replace(", waiting for your yes", "") for x in lines]
+        if ready:
+            lines.extend("  " + x for x in groww_steps(order))
+        else:
+            lines.append("  Not ready: nothing to place in Groww until trader-risk passes it.")
         return "\n".join(lines), ready
     if broker == "ibkr":
         lines.append("  Claude drafts this with the Interactive Brokers connector. IBKR sends it to your")
@@ -564,6 +652,8 @@ def _load(a):
         raise TicketError("no orders in %s" % a.orders)
     set_market(any(is_nse((o or {}).get("symbol")) for o in orders if isinstance(o, dict)))
     cfg = read_json(a.config, "config", required=False) or {}
+    CHARGES_CFG.clear()
+    CHARGES_CFG.update(cfg if isinstance(cfg, dict) else {})
     risk = read_json(a.risk, "risk check", required=False)
     state = load_state(a.state)
     now, today = _clock(a)
@@ -672,6 +762,8 @@ def cmd_result(a):
 
 def cmd_fill(a):
     cfg = read_json(a.config, "config", required=False) or {}
+    CHARGES_CFG.clear()
+    CHARGES_CFG.update(cfg if isinstance(cfg, dict) else {})
     set_market(is_nse(a.symbol))
     now = parse_now(a.now)
     date = a.date or to_eastern(now).date().isoformat()
@@ -687,6 +779,8 @@ def cmd_fill(a):
 
 def cmd_flatten(a):
     cfg = read_json(a.config, "config", required=False) or {}
+    CHARGES_CFG.clear()
+    CHARGES_CFG.update(cfg if isinstance(cfg, dict) else {})
     sym = a.symbol.strip().upper()
     set_market(is_nse(sym))
     now, today = _clock(a)

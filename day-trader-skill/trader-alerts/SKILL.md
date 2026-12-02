@@ -161,6 +161,9 @@ National Stock Exchange of India's rules. Every other symbol keeps the New York 
 - `alerts.py clock --nse` is the NSE clock. `alerts.py add --opening-bell --nse` (or `--at 15:15 --nse`)
   makes an NSE bell or time alert.
 - Stooq has no NSE quotes: use the default Yahoo source.
+- With the Groww connector, a live NSE price: `get_ltp`, saved as JSON, then
+  `python3 "${CLAUDE_SKILL_DIR}/../trader-broker/groww.py" prices FILE --symbols RELIANCE.NS` writes
+  trader/prices.json like `quote --write` does, with Groww's time.
 
 ## What it never does
 

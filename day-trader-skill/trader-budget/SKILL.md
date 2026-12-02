@@ -162,6 +162,19 @@ National Stock Exchange of India's rules. Every other symbol keeps the New York 
 - Prices for `.NS` symbols print in rupees (₹), not dollars. Money amounts in
   trader/config.json (max loss, budget...) are read in the stock's own currency.
 - The order JSON keeps plain numbers (`"1215.35"`); only the words for people show ₹.
+- Charges (NSE only): the loss at the stop counts the round trip's charges too: brokerage (Groww's
+  min(₹20, 0.1 %) an order, at least ₹5, by default), STT 0.025 % of the sell, NSE's 0.00297 %,
+  SEBI and IPFT ₹10 a crore each, stamp duty 0.003 % of the buy, and GST 18 % on brokerage, exchange,
+  SEBI and IPFT. Set `"charges_broker": "groww"` (default), `"zerodha"` or `"none"` in trader/config.json.
+  Rates as of 2026: check them against your contract note.
+  A `.NS` trade is sized so that the loss at the stop plus those charges fits `max_loss_per_trade_usd`;
+  the report shows the charges and the max loss with them, and the order's `plan.max_loss` includes them.
+- Groww: when the Groww connector is connected, use it for the live data (the connector has no
+  order tool). Save each tool's answer as JSON, then turn it into this pack's files with
+  `python3 "${CLAUDE_SKILL_DIR}/../trader-broker/groww.py"`:
+  `get_ltp` -> `groww.py prices FILE --symbols RELIANCE.NS` (trader/prices.json, a fresh exchange price),
+  `get_available_margin_details` (+ `get_my_trading_positions_today`) -> `groww.py account FILE
+  [--positions FILE]` (trader/portfolio.json: cash and open positions).
 
 ## What it never does
 

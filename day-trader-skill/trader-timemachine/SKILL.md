@@ -165,6 +165,14 @@ National Stock Exchange of India's rules. Every other symbol keeps the New York 
 - A replay runs from the entry to 15:15 IST, the flat-by: an NSE session here is the 72 five-minute
   bars from 09:15 to 15:15. Yahoo leaves out NSE's 15:15 to 15:30 closing-auction bars, so the pool
   never needs them.
+- Charges (NSE only): the loss at the stop counts the round trip's charges too: brokerage (Groww's
+  min(₹20, 0.1 %) an order, at least ₹5, by default), STT 0.025 % of the sell, NSE's 0.00297 %,
+  SEBI and IPFT ₹10 a crore each, stamp duty 0.003 % of the buy, and GST 18 % on brokerage, exchange,
+  SEBI and IPFT. Set `"charges_broker": "groww"` (default), `"zerodha"` or `"none"` in trader/config.json.
+  Rates as of 2026: check them against your contract note.
+  The report adds "Average R after charges" (and the history's), for `--qty` shares, else the shares
+  your `max_loss_per_trade_usd` buys at this risk, else ₹500 of risk. A note says so when the charges
+  turn a positive average R negative: then the setup's edge is smaller than its costs.
 
 ## What it never does
 

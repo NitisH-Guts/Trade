@@ -204,9 +204,24 @@ National Stock Exchange of India's rules. Every other symbol keeps the New York 
 - Every NSE day trade is closed by 15:15 IST: the flat-by defaults to 15:15 and is never later.
 - Prices for `.NS` symbols print in rupees (₹), not dollars. Money amounts in
   trader/config.json (max loss, budget...) are read in the stock's own currency.
-- Alpaca does not trade NSE stocks. For a `.NS` order the ticket says so and Claude sends nothing:
-  the user places it with their Indian broker, then records the fill with `ticket.py fill`.
-  `ticket.py approve` refuses a `.NS` order headed to Alpaca.
+- Alpaca does not trade NSE stocks, and the Groww connector has no order tool. For a `.NS` order
+  that passed trader-risk the ticket says "Groww (you place it in the Groww app)" and lists the
+  steps: BUY on NSE, Intraday (MIS); once it fills, a SELL stop loss (SL-M) at the stop and a SELL
+  limit at the target, cancelling the other when one fills. Claude sends nothing; `ticket.py approve`
+  refuses a `.NS` order headed to Alpaca. The max loss shown includes the round trip's charges.
+- Groww link: `groww.py` (in this folder) turns saved Groww connector answers into this pack's files.
+
+  ```bash
+  python3 "${CLAUDE_SKILL_DIR}/groww.py" prices LTP.json --symbols RELIANCE.NS   # get_ltp -> trader/prices.json
+  python3 "${CLAUDE_SKILL_DIR}/groww.py" account MARGIN.json --positions POS.json # cash + positions -> trader/portfolio.json
+  python3 "${CLAUDE_SKILL_DIR}/groww.py" candles RELIANCE.NS CANDLES.json        # 5-min candles -> trader/groww/RELIANCE.NS.json
+  python3 "${CLAUDE_SKILL_DIR}/groww.py" fill RELIANCE.NS POS.json --side buy    # prints the ticket.py fill command
+  ```
+
+  After the user says an order filled: call `get_my_trading_positions_today`, save it, run
+  `groww.py fill`, then run the `ticket.py fill` command it prints (Groww's quantity and average
+  price). At the flat-by, the same for the sell. Before sizing, `groww.py account` gives the real cash.
+  Only read tools are used; never claim an order was placed through Groww.
 - Decision times are written in IST (`+05:30`); a flatten ticket is flat by 15:15 IST.
 
 ## What it never does

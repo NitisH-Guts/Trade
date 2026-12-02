@@ -1,0 +1,11 @@
+{
+ "result_timestamp": "2026-12-03 Thursday 01:26:45 AM IST",
+ "result": {
+  "clear_cash": 0.0,
+  "net_margin_used": 0.0,
+  "equity_margin_details": {
+   "cnc_balance_available": 0.0,
+   "mis_balance_available": 0.0
+  }
+ }
+}

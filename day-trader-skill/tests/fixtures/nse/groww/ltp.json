@@ -1,0 +1,68 @@
+{
+ "result": {
+  "ltp_results": {
+   "NSE-Reliance Industries": {
+    "symbol": "RELIANCE",
+    "ltp": 1349.1,
+    "day_change": -20,
+    "day_change_perc": -1.46,
+    "open": 1362.1,
+    "high": 1368,
+    "low": 1340,
+    "prev_close": 1369.1,
+    "volume": 16139138
+   },
+   "BSE-Reliance Industries": {
+    "symbol": "500325",
+    "ltp": 1349,
+    "day_change": -21,
+    "day_change_perc": -1.53,
+    "open": 1361,
+    "high": 1370,
+    "low": 1340,
+    "prev_close": 1370,
+    "volume": 1092831
+   },
+   "NSE-Reliance Power": {
+    "symbol": "RPOWER",
+    "ltp": 17.42,
+    "day_change": -0.47,
+    "day_change_perc": -2.63,
+    "open": 17.83,
+    "high": 17.85,
+    "low": 17.28,
+    "prev_close": 17.89,
+    "volume": 14203369
+   },
+   "NSE-Reliance Industries Ltd. - (Rights Entitlements (REs))": {
+    "symbol": "RIL-RE",
+    "ltp": null,
+    "day_change": null,
+    "day_change_perc": null
+   },
+   "NSE-Mahindra & Mahindra": {
+    "symbol": "M&M",
+    "ltp": 3428.2,
+    "day_change": 6.2,
+    "day_change_perc": 0.18,
+    "open": 3380,
+    "high": 3428.2,
+    "low": 3350.3,
+    "prev_close": 3422,
+    "volume": 1834208
+   },
+   "BSE-Mahindra & Mahindra": {
+    "symbol": "500520",
+    "ltp": 3424.6,
+    "day_change": 4.6,
+    "day_change_perc": 0.13,
+    "open": 3418.85,
+    "high": 3424.6,
+    "low": 3350,
+    "prev_close": 3420,
+    "volume": 65917
+   }
+  }
+ },
+ "result_timestamp": "2026-12-03 Thursday 01:26:28 AM IST"
+}
