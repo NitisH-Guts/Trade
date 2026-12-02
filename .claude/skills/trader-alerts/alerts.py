@@ -295,7 +295,7 @@ def stooq_url(sym):
 
 def yahoo_url(sym, host=YAHOO_HOSTS[0]):
     ysym = sym.strip().upper() if is_nse(sym) else sym.upper().replace(".", "-")   # RELIANCE.NS stays as is
-    return "https://%s/v8/finance/chart/%s?range=1d&interval=1d" % (host, ysym)
+    return "https://%s/v8/finance/chart/%s?range=1d&interval=1d" % (host, ysym.replace("&", "%26"))
 
 
 def parse_stooq(text, sym):

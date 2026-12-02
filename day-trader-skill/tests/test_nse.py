@@ -100,6 +100,13 @@ class Symbols(unittest.TestCase):
                                if hasattr(m, f) for s in ("RELIANCE.NS", "TCS.NS")])
             self.assertNotIn("-NS", text, m.__name__)
 
+    def test_ampersand_is_escaped_in_every_yahoo_url(self):
+        # M&M.NS: a bare & would end the symbol list (spark) or the path (chart) at "M"
+        self.assertIn("/M%26M.NS?", alerts.yahoo_url("M&M.NS"))
+        self.assertIn("/M%26M.NS?", entry.chart_path("M&M.NS", "1d", "5m"))
+        self.assertIn("/M%26M.NS?", scan.chart_path("M&M.NS", "1d", "5m"))
+        self.assertIn("symbols=LT.NS,M%26M.NS,TCS.NS&", scan.spark_path(["LT.NS", "M&M.NS", "TCS.NS"], "1d", "5m"))
+
     def test_us_symbols_still_get_yahoos_dash(self):
         self.assertEqual(entry.yahoo_symbol("BRK.B"), "BRK-B")
         self.assertEqual(scan.to_yahoo("BRK.B"), "BRK-B")
@@ -168,6 +175,28 @@ class Chain(InTmp):
         self.assertIn("8 of 50 charts closed above their opening-range high", out)
         self.assertIn("RELIANCE.NS  %s1,227.80  range %s1,207.30 to %s1,223.40" % (RUPEE, RUPEE, RUPEE), out)
         self.assertNotIn("$", out)
+
+    def test_scanner_sends_a_gappy_spark_chart_to_stage_2(self):
+        # Yahoo's spark drops a few 5-minute bars of most .NS charts that the v8 chart has
+        full, _ = scan.load_offline(NIFTY)
+        drop = int(datetime.datetime(2026, 10, 19, 3, 50, tzinfo=datetime.timezone.utc).timestamp())  # 09:20 IST
+        gappy = {}
+        for k, s in full.items():
+            keep = [i for i, t in enumerate(s["t"]) if t != drop]
+            gappy[k] = {f: ([v[i] for i in keep] if isinstance(v, list) and len(v) == len(s["t"]) else v)
+                        for f, v in s.items()}
+        day = datetime.date(2026, 10, 19)
+        scan.set_market(True)
+        try:
+            cut = datetime.datetime(2026, 10, 19, 10, 15)
+            hits, counts, failed = scan.scan_orb(gappy, sorted(full), day, cut, 15, confirm=lambda sym: full[sym])
+            self.assertEqual(counts["unusable"], 0)
+            self.assertEqual(len(hits), 8)
+            hits, counts, failed = scan.scan_orb(gappy, sorted(full), day, cut, 15, confirm=lambda sym: gappy[sym])
+            self.assertEqual(hits, [])                       # stage 2 still needs every bar
+            self.assertEqual(len(failed), counts["candidates"])
+        finally:
+            scan.set_market(False)
 
     def test_scanner_refuses_a_mixed_list(self):
         code, _, err = run(scan, ["daily", "--symbols", "RELIANCE.NS,AAPL", "--offline", SPARK, "--no-write"])

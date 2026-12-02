@@ -324,7 +324,7 @@ def yahoo_symbol(sym):
 
 
 def chart_path(sym, rng, interval):
-    return "/v8/finance/chart/%s?range=%s&interval=%s" % (yahoo_symbol(sym), rng, interval)
+    return "/v8/finance/chart/%s?range=%s&interval=%s" % (yahoo_symbol(sym).replace("&", "%26"), rng, interval)
 
 
 def chart_range(day, today, interval):

@@ -365,11 +365,11 @@ def from_yahoo(ysym):
 
 def spark_path(symbols, rng, interval):
     return "/v7/finance/spark?symbols=%s&range=%s&interval=%s" % (
-        ",".join(to_yahoo(s) for s in symbols), rng, interval)
+        ",".join(to_yahoo(s).replace("&", "%26") for s in symbols), rng, interval)
 
 
 def chart_path(sym, rng, interval):
-    return "/v8/finance/chart/%s?range=%s&interval=%s" % (to_yahoo(sym), rng, interval)
+    return "/v8/finance/chart/%s?range=%s&interval=%s" % (to_yahoo(sym).replace("&", "%26"), rng, interval)
 
 
 # ---------------------------------------------------------------- parsing
@@ -791,7 +791,10 @@ def scan_orb(stage1, symbols, day, cutoff, or_minutes, min_price=0.0, min_volume
             continue
         counts["fetched"] += 1
         bars = session_bars(s, day, cutoff)
-        if not usable(bars, day, cutoff, n_range):
+        # Yahoo's spark drops a few 5-minute bars of most .NS charts (70-74 of 74 a day) that its
+        # v8 chart has: on NSE a gappy stage-1 chart goes to stage 2, which still needs every bar.
+        gappy = MARKET == "NSE" and confirm is not None and bars and not usable(bars, day, cutoff, n_range)
+        if not gappy and not usable(bars, day, cutoff, n_range):
             counts["unusable"] += 1
             continue
         vol = sum(b["v"] for b in bars) if s.get("v") else (s.get("meta") or {}).get("regularMarketVolume") or 0
@@ -799,7 +802,7 @@ def scan_orb(stage1, symbols, day, cutoff, or_minutes, min_price=0.0, min_volume
             counts["illiquid"] += 1
             continue
         counts["scanned"] += 1
-        if orb_candidate(bars, n_range):
+        if gappy or orb_candidate(bars, n_range):
             cands.append((sym, bars, bars[-1]["c"] * vol))
     counts["candidates"] = len(cands)
     if confirm is not None and max_confirm and len(cands) > max_confirm:
