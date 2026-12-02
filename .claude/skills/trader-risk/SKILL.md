@@ -169,6 +169,19 @@ National Stock Exchange of India's rules. Every other symbol keeps the New York 
 - Default entry window for `.NS`: 09:30 to 15:00 IST, and never at or after 15:15 (a later
   `no_entries_after` in the config is capped). Orders are checked on the IST clock with NSE holidays.
 - One batch is one exchange: a batch that mixes `.NS` and US orders is blocked; check them apart.
+- Charges (NSE only): the loss at the stop counts the round trip's charges too: brokerage (Groww's
+  min(₹20, 0.1 %) an order, at least ₹5, by default), STT 0.025 % of the sell, NSE's 0.00297 %,
+  SEBI and IPFT ₹10 a crore each, stamp duty 0.003 % of the buy, and GST 18 % on brokerage, exchange,
+  SEBI and IPFT. Set `"charges_broker": "groww"` (default), `"zerodha"` or `"none"` in trader/config.json.
+  Rates as of 2026: check them against your contract note.
+  The max loss of a `.NS` entry is the loss at the stop plus those charges, for the per-trade and the
+  daily loss limits alike.
+- Groww: when the Groww connector is connected, use it for the live data (the connector has no
+  order tool). Save each tool's answer as JSON, then turn it into this pack's files with
+  `python3 "${CLAUDE_SKILL_DIR}/../trader-broker/groww.py"`:
+  `get_ltp` -> `groww.py prices FILE --symbols RELIANCE.NS` (trader/prices.json, a fresh exchange price),
+  `get_available_margin_details` (+ `get_my_trading_positions_today`) -> `groww.py account FILE
+  [--positions FILE]` (trader/portfolio.json: cash and open positions).
 
 ## What it never does
 

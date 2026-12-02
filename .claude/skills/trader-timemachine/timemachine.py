@@ -182,6 +182,51 @@ def print(*args, **kw):  # noqa: A001 - every line this script prints passes thr
     builtins.print(*[rupees(a) for a in args], **kw)
 
 
+# ---------------------------------------------------------------- NSE charges
+# What an NSE intraday (MIS) round trip costs on top of the move, in rupees, from the
+# broker's and the exchange's published rates as of 2026 (check your own contract note):
+#   brokerage   per executed order: Groww min(Rs 20, 0.1 %) but at least Rs 5,
+#               Zerodha min(Rs 20, 0.03 %); "none" leaves brokerage and GST on it out
+#   STT         0.025 % of the sell value
+#   exchange    NSE transaction charge 0.00297 % of the turnover (buy + sell)
+#   SEBI fee    Rs 10 a crore of turnover;  IPFT  Rs 10 a crore of turnover
+#   stamp duty  0.003 % of the buy value
+#   GST         18 % of brokerage + exchange + SEBI + IPFT
+# Pick the broker with "charges_broker" in trader/config.json (default "groww").
+CHARGE_BROKERS = {"groww": (0.001, 20.0, 5.0), "zerodha": (0.0003, 20.0, 0.0), "none": (0.0, 0.0, 0.0)}
+
+
+def charges_broker(cfg=None):
+    name = str((cfg or {}).get("charges_broker") or "groww").strip().lower()
+    if name not in CHARGE_BROKERS:
+        raise ValueError("charges_broker %r: use one of %s" % (name, ", ".join(sorted(CHARGE_BROKERS))))
+    return name
+
+
+def nse_charges(buy_value, sell_value, broker="groww"):
+    """Round-trip charges in rupees for an NSE intraday trade: {part: rupees, ..., "total": rupees}."""
+    pct, cap, floor = CHARGE_BROKERS[broker]
+    buy_value, sell_value = float(buy_value or 0), float(sell_value or 0)
+    turnover = buy_value + sell_value
+    brokerage = sum(min(cap, max(floor, pct * v)) for v in (buy_value, sell_value) if v > 0)
+    parts = {"brokerage": brokerage, "stt": 0.00025 * sell_value, "exchange": 0.0000297 * turnover,
+             "sebi": 0.000001 * turnover, "ipft": 0.000001 * turnover, "stamp": 0.00003 * buy_value}
+    parts["gst"] = 0.18 * (brokerage + parts["exchange"] + parts["sebi"] + parts["ipft"])
+    out = {k: round(v, 2) for k, v in parts.items()}
+    out["total"] = round(sum(parts.values()), 2)
+    out["broker"] = broker
+    return out
+
+
+def charges_words(ch):
+    """'₹23.73 (brokerage ₹10.00, STT ₹2.98, ...; Groww's rates)'"""
+    return "%s (brokerage %s, STT %s, exchange %s, SEBI %s, IPFT %s, stamp %s, GST %s; %s rates as of 2026, " \
+           "check your contract note)" % tuple(
+               ["₹{:,.2f}".format(ch[k]) for k in ("total", "brokerage", "stt", "exchange", "sebi", "ipft",
+                                                   "stamp", "gst")]
+               + [{"groww": "Groww's", "zerodha": "Zerodha's", "none": "no-brokerage"}[ch["broker"]]])
+
+
 class TMError(Exception):
     pass
 
@@ -876,6 +921,11 @@ def report(doc):
         % (m["avg_R"], px(p["risk_per_share"]), ("+%g" % m["r_at_target"]), ),
         "",
     ]
+    ch = doc.get("charges")
+    if ch:
+        lines[-1:-1] = [
+            "  Average R after charges: %+.3f, for %s: the round trip costs about %s = %.3fR."
+            % (ch["avg_R_net"], ch["qty_from"], charges_words(ch["round_trip"]), ch["charges_R"])]
     if h.get("rule"):
         ru = h["rule"]
         stop_words = {"or_mid": "opening-range midpoint", "or_low": "opening-range low",
@@ -885,7 +935,9 @@ def report(doc):
             lines.append("History: the same rule (%d-min opening range, stop at the %s, %gR target) on each of "
                          "those %d real sessions fired %d times: %d target, %d stop, %d neither. Average R %+.3f."
                          % (ru["or_minutes"], stop_words, ru["target_r"], h["sessions"], h["triggered"],
-                            h["target"], h["stop"], h["close"], h["avg_R"]))
+                            h["target"], h["stop"], h["close"], h["avg_R"])
+                         + (" After charges %+.3f." % ch["history_avg_R_net"]
+                            if ch and ch.get("history_avg_R_net") is not None else ""))
         else:
             lines.append("History: the same rule never fired in those %d sessions." % h["sessions"])
     else:
@@ -976,7 +1028,51 @@ def compute(a):
         text, source = read_offline(a.offline, plan["symbol"]), "offline"
     else:
         text, source = fetch_chart(plan["symbol"]), "yahoo"
-    return time_machine(text, plan, now, a.replays, a.seed, a.window, a.until, source)
+    doc = time_machine(text, plan, now, a.replays, a.seed, a.window, a.until, source)
+    if MARKET == "NSE":
+        add_charges(doc, a)
+    return doc
+
+
+def add_charges(doc, a):
+    """NSE: the average R net of the round trip's charges, for --qty shares, else the shares your max
+    loss per trade buys at this risk (trader/config.json), else Rs 500 of risk at the stop."""
+    cfg = {}
+    try:
+        with open(a.config, encoding="utf-8") as fh:
+            cfg = json.load(fh)
+    except (OSError, ValueError):
+        cfg = {}
+    cfg = cfg if isinstance(cfg, dict) else {}
+    try:
+        broker = charges_broker(cfg)
+    except ValueError as e:
+        raise TMError(str(e))
+    p = doc["plan"]
+    risk, entry = float(p["risk_per_share"]), float(p["entry"])
+    if a.qty is not None:
+        if a.qty < 1:
+            raise TMError("--qty must be at least 1 share")
+        qty, how = a.qty, "%d shares (--qty)" % a.qty
+    else:
+        cap = cfg.get("max_loss_per_trade_usd")
+        try:
+            cap = float(cap) if cap else None
+        except (TypeError, ValueError):
+            cap = None
+        rupees_at_risk, where = (cap, "your max loss per trade") if cap else (500.0, "the default")
+        qty = max(1, int(rupees_at_risk // risk))
+        how = "%d shares (\u20b9%s of risk at the stop, %s)" % (qty, "{:,.0f}".format(rupees_at_risk), where)
+    ch = nse_charges(entry * qty, entry * qty, broker)
+    cr = ch["total"] / (risk * qty)
+    m, h = doc["mc"], doc["history"]
+    doc["charges"] = {"qty": qty, "qty_from": how, "round_trip": ch, "charges_R": round(cr, 3),
+                      "avg_R_net": round(m["avg_R"] - cr, 3),
+                      "history_avg_R_net": round(h["avg_R"] - cr, 3) if h.get("avg_R") is not None else None}
+    if m["avg_R"] > 0 >= m["avg_R"] - cr:
+        doc["verdict_notes"] = list(doc.get("verdict_notes") or []) + [
+            "After charges the average R is %+.3f: on %d shares the round trip costs about %.3fR a trade, "
+            "more than the edge." % (m["avg_R"] - cr, qty, cr)]
 
 
 def cmd_run(a):
@@ -1033,6 +1129,9 @@ def main(argv=None):
         p.add_argument("--window", type=int, default=2, help="draw from the same time of day +- this many bars")
         p.add_argument("--until", help="end each replay at this time (default 16:00, the close; .NS: 15:15 IST)")
         p.add_argument("--offline", metavar="FILE", help="a saved Yahoo chart JSON (.json or .json.gz), no network")
+        p.add_argument("--qty", type=int, help=".NS: shares for the charges (default: your max loss per trade)")
+        p.add_argument("--config", default="trader/config.json", help="for max_loss_per_trade_usd and "
+                       "charges_broker (.NS charges)")
         p.add_argument("--now", help='pretend it is this time ("2026-10-19 10:15" New York, or ISO with Z)')
 
     p = sub.add_parser("run", help="replay the plan: 10,000 simulated sessions plus the history")

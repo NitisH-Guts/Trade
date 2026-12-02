@@ -203,6 +203,51 @@ def print(*args, **kw):  # noqa: A001 - every line this script prints passes thr
     builtins.print(*[rupees(a) for a in args], **kw)
 
 
+# ---------------------------------------------------------------- NSE charges
+# What an NSE intraday (MIS) round trip costs on top of the move, in rupees, from the
+# broker's and the exchange's published rates as of 2026 (check your own contract note):
+#   brokerage   per executed order: Groww min(Rs 20, 0.1 %) but at least Rs 5,
+#               Zerodha min(Rs 20, 0.03 %); "none" leaves brokerage and GST on it out
+#   STT         0.025 % of the sell value
+#   exchange    NSE transaction charge 0.00297 % of the turnover (buy + sell)
+#   SEBI fee    Rs 10 a crore of turnover;  IPFT  Rs 10 a crore of turnover
+#   stamp duty  0.003 % of the buy value
+#   GST         18 % of brokerage + exchange + SEBI + IPFT
+# Pick the broker with "charges_broker" in trader/config.json (default "groww").
+CHARGE_BROKERS = {"groww": (0.001, 20.0, 5.0), "zerodha": (0.0003, 20.0, 0.0), "none": (0.0, 0.0, 0.0)}
+
+
+def charges_broker(cfg=None):
+    name = str((cfg or {}).get("charges_broker") or "groww").strip().lower()
+    if name not in CHARGE_BROKERS:
+        raise ValueError("charges_broker %r: use one of %s" % (name, ", ".join(sorted(CHARGE_BROKERS))))
+    return name
+
+
+def nse_charges(buy_value, sell_value, broker="groww"):
+    """Round-trip charges in rupees for an NSE intraday trade: {part: rupees, ..., "total": rupees}."""
+    pct, cap, floor = CHARGE_BROKERS[broker]
+    buy_value, sell_value = float(buy_value or 0), float(sell_value or 0)
+    turnover = buy_value + sell_value
+    brokerage = sum(min(cap, max(floor, pct * v)) for v in (buy_value, sell_value) if v > 0)
+    parts = {"brokerage": brokerage, "stt": 0.00025 * sell_value, "exchange": 0.0000297 * turnover,
+             "sebi": 0.000001 * turnover, "ipft": 0.000001 * turnover, "stamp": 0.00003 * buy_value}
+    parts["gst"] = 0.18 * (brokerage + parts["exchange"] + parts["sebi"] + parts["ipft"])
+    out = {k: round(v, 2) for k, v in parts.items()}
+    out["total"] = round(sum(parts.values()), 2)
+    out["broker"] = broker
+    return out
+
+
+def charges_words(ch):
+    """'₹23.73 (brokerage ₹10.00, STT ₹2.98, ...; Groww's rates)'"""
+    return "%s (brokerage %s, STT %s, exchange %s, SEBI %s, IPFT %s, stamp %s, GST %s; %s rates as of 2026, " \
+           "check your contract note)" % tuple(
+               ["₹{:,.2f}".format(ch[k]) for k in ("total", "brokerage", "stt", "exchange", "sebi", "ipft",
+                                                   "stamp", "gst")]
+               + [{"groww": "Groww's", "zerodha": "Zerodha's", "none": "no-brokerage"}[ch["broker"]]])
+
+
 class RiskError(Exception):
     pass
 
@@ -700,7 +745,21 @@ def check(orders, cfg, portfolio=None, prices=None, state=None, today=None, now=
                     shares = q if q is not None else ((value or 0) / ref)
                     max_loss = round(shares * risk_ps, 2)
                     cap = _f(c.get("max_loss_per_trade_usd"))
-                    if cap and max_loss > cap + CENT:
+                    ch = None
+                    if MARKET == "NSE":   # the round trip's charges are lost too
+                        try:
+                            ch = nse_charges(shares * ref, shares * stop, charges_broker(c))
+                        except ValueError as e:
+                            later.append("charges: %s" % e)
+                        if ch:
+                            max_loss = round(max_loss + ch["total"], 2)
+                            info.append("charges for the round trip at the stop: %s" % charges_words(ch))
+                    if cap and max_loss > cap + CENT and ch:
+                        later.append("loss: %s shares x %s risk a share = %s at the stop + %s charges = %s, over "
+                                     "your %s max loss per trade" % (_num(shares), _p(risk_ps),
+                                                                     money(max_loss - ch["total"]),
+                                                                     money(ch["total"]), money(max_loss), money(cap)))
+                    elif cap and max_loss > cap + CENT:
                         later.append("loss: %s shares x %s risk a share = %s at the stop, over your %s max loss "
                                      "per trade" % (_num(shares), _p(risk_ps), money(max_loss), money(cap)))
                     min_rr = _f(c.get("min_reward_risk"))
@@ -736,8 +795,8 @@ def check(orders, cfg, portfolio=None, prices=None, state=None, today=None, now=
                 info.append("entry %s (%s), stop %s, target %s: risk %s a share"
                             % (_p(ref), REF_WORDS.get(ref_from, ref_from), _p(stop),
                                _p(target) if target else "none", _p(risk_ps)))
-                info.append("max loss %s%s, reward:risk %s%s"
-                            % (money(max_loss), (" (limit %s)" % money(c["max_loss_per_trade_usd"]))
+                info.append("max loss %s%s%s, reward:risk %s%s"
+                            % (money(max_loss), " with charges" if MARKET == "NSE" else "", (" (limit %s)" % money(c["max_loss_per_trade_usd"]))
                                if _f(c.get("max_loss_per_trade_usd")) else "",
                                ("%.2f" % rr) if rr is not None else "n/a",
                                (" (min %s)" % _num(c["min_reward_risk"])) if _f(c.get("min_reward_risk")) else ""))
