@@ -22,6 +22,11 @@ _FM = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.S)
 _WIKI = re.compile(r"\[\[([^\]\|#\n]+)(?:#[^\]\|\n]*)?(?:\|[^\]\n]*)?\]\]")
 _H1 = re.compile(r"^#\s+(.+)$", re.M)
 _WORD = re.compile(r"[a-z0-9£$€][a-z0-9'£$€.,-]*[a-z0-9]|[a-z0-9]")
+RANK_WORDS = set("best worst top most least highest lowest biggest smallest performed performing "
+                 "did do does done month week year today yesterday recent recently last this past ever "
+                 "views viewed view watched short shorts video videos deal deals idea ideas "
+                 "number numbers many much performance perform performed popular successful success "
+                 "good bad well poorly strongest weakest highest stats stat".split())
 STOP = set("the a an and or of to in on for with at by from is are was were be been it this "
            "that as but not no yes do does did have has had i you we they he she my our your "
            "me us what which who how when where why can could would should will just".split())
@@ -77,9 +82,16 @@ class Vault:
             title = meta.get("title") or (h1.group(1).strip() if h1 else stem)
             ntype = (meta.get("type") or self._type_from_path(rel, path)).lower()
             nid = len(self.nodes)
+            nums = {}
+            for k, val in meta.items():
+                try:
+                    nums[k] = float(val) if "." in val else int(val)
+                except ValueError:
+                    pass
             self.nodes.append(dict(id=nid, title=title, type=ntype, rel=rel,
                                    root=os.path.basename(root), path=path,
-                                   date=meta.get("date", ""), size=size))
+                                   date=meta.get("date", ""), size=size,
+                                   status=meta.get("status", ""), nums=nums))
             self.body.append(body)
             for key in {title.lower(), stem.lower()}:
                 self.by_key.setdefault(key, nid)
@@ -140,6 +152,66 @@ class Vault:
         ranked = sorted(scores.items(), key=lambda kv: (-(kv[1] + .02 * self.nodes[kv[0]]["deg"] ** .5), kv[0]))
         return [dict(id=i, score=round(s, 3), title=self.nodes[i]["title"], type=self.nodes[i]["type"],
                      rel=self.nodes[i]["rel"], snippet=self.snippet(i, q)) for i, s in ranked[:k]]
+
+    def numeric_fields(self):
+        """{type: sorted numeric frontmatter keys} — tells the model what it can sort by."""
+        out = collections.defaultdict(set)
+        for n in self.nodes:
+            out[n["type"]].update(n["nums"])
+        return {t: sorted(v) for t, v in out.items() if v}
+
+    def query(self, text="", type=None, sort=None, desc=True, since=None, until=None,
+              status=None, limit=8):
+        """Structured lookup: filter by type/date/status, rank by a number or by text."""
+        cand = range(len(self.nodes))
+        if type:
+            cand = [i for i in cand if self.nodes[i]["type"] == type]
+        if since:
+            cand = [i for i in cand if self.nodes[i]["date"] and self.nodes[i]["date"] >= since]
+        if until:
+            cand = [i for i in cand if self.nodes[i]["date"] and self.nodes[i]["date"] <= until]
+        if status:
+            cand = [i for i in cand if status.lower() in self.nodes[i]["status"].lower()]
+        cand = list(cand)
+        if sort:
+            # "best short this month" is a ranking question: words like best/short/month describe the
+            # ranking, not a topic. Only real topic words may narrow the set, or the top item vanishes.
+            topic = [t for t in tokens(text) if t not in RANK_WORDS and t != (type or "")
+                     and t.rstrip("s") != (type or "")]
+            if topic:
+                # every topic word must appear (title, body, or a linked niche/series title)
+                stem = lambda w: w[:-1] if len(w) > 3 and w.endswith("s") else w
+                def words_of(i):
+                    words = {stem(t) for t in self._tf[i]}
+                    for j in self.adj[i]:
+                        if self.nodes[j]["type"] in ("niche", "series"):
+                            words |= {stem(t) for t in tokens(self.nodes[j]["title"])}
+                    return words
+                wsets = {i: words_of(i) for i in cand}
+                # A topic word that matches nothing is noise ("performance"), not a filter —
+                # dropping it beats silently returning an empty ranking.
+                need = {w for w in (stem(t) for t in topic) if any(w in ws for ws in wsets.values())}
+                if need:
+                    cand = [i for i in cand if need <= wsets[i]]
+            text = ""
+        if text:
+            allowed = set(cand)
+            ranked = [r["id"] for r in self.search(text, k=200) if r["id"] in allowed]
+            if sort is None:
+                cand = ranked
+            else:
+                cand = ranked or cand
+        if sort:
+            cand = [i for i in cand if sort in self.nodes[i]["nums"]]
+            cand.sort(key=lambda i: self.nodes[i]["nums"][sort], reverse=desc)
+        elif not text:
+            cand.sort(key=lambda i: self.nodes[i]["date"], reverse=True)
+        q = tokens(text)
+        return dict(total=len(cand), hits=[dict(
+            id=i, title=self.nodes[i]["title"], type=self.nodes[i]["type"],
+            file=f'{self.nodes[i]["root"]}/{self.nodes[i]["rel"]}', date=self.nodes[i]["date"],
+            status=self.nodes[i]["status"], nums=self.nodes[i]["nums"],
+            snippet=self.snippet(i, q, 260)) for i in cand[:limit]])
 
     def snippet(self, i, q, width=180):
         body = _WIKI.sub(lambda m: m.group(1), _H1.sub("", self.body[i], count=1))

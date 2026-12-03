@@ -11,6 +11,8 @@ checkable in one place:
   * A path is only ever read if it resolves inside one of the configured roots,
     so a symlink or a crafted "../" can't walk out of them.
 """
+import datetime as dt
+import json
 import os
 import re
 import zlib
@@ -167,3 +169,34 @@ def pdf_text(raw):
             if line:
                 chunks.append(b"".join(line))
     return "\n".join(c.decode("latin-1", errors="replace") for c in chunks).strip()
+
+
+# ── inbox, calendar, today ────────────────────────────────────────
+# Demo: fixtures from data/demo/_feeds. Real mode: nothing is connected yet, and
+# the callers say so out loud rather than pretending the inbox is empty.
+
+def _feeds():
+    path = os.path.join(DEMO_DIR, "_feeds", "feeds.json")
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def today():
+    """Demo runs on the demo world's fixed date, so answers stay reproducible."""
+    if demo_mode():
+        f = _feeds()
+        if f.get("today"):
+            return dt.date.fromisoformat(f["today"])
+    return dt.date.today()
+
+
+def inbox():
+    """List of messages (read-only), or None when no inbox is connected."""
+    return _feeds().get("inbox") if demo_mode() else None
+
+
+def calendar():
+    """Today's events, or None when no calendar is connected."""
+    return _feeds().get("calendar") if demo_mode() else None

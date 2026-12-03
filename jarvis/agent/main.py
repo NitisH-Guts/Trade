@@ -25,6 +25,7 @@ sys.path.insert(0, HERE)
 import data   # noqa: E402
 data.load_env()
 import vault  # noqa: E402
+import brain  # noqa: E402
 
 ROOT = data.ROOT
 UI_DIR = os.path.join(ROOT, "ui")
@@ -48,13 +49,18 @@ def get_vault(rebuild=False):
         return _VAULT
 
 
+def _model():
+    st = brain.model_status()
+    return dict(available=st["ok"], detail=st["detail"], name=brain.MODEL or "Claude default",
+                via="your Claude subscription (claude CLI)")
+
+
 def status():
     v = get_vault()
     return dict(
         demo=data.demo_mode(), source=data.describe(),
         notes=len(v.nodes), links=len(v.edges()), built_ms=v.build_ms,
-        # Step 3 wires the model, step 4 the voice. Until then the UI says so out loud.
-        model=dict(available=False, detail="conversation arrives in build step 3"),
+        model=_model(),
         voice=dict(configured=bool(os.environ.get("ELEVENLABS_API_KEY")),
                    detail="voice arrives in build step 4"),
     )
@@ -149,7 +155,22 @@ class Handler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length") or 0)
         if length > MAX_BODY:
             return self._err(413, "too large")
-        self.rfile.read(length)
+        raw = self.rfile.read(length)
+        try:
+            body = json.loads(raw or b"{}")
+        except json.JSONDecodeError:
+            return self._err(400, "bad json")
+        if self.path == "/api/ask":
+            text = str(body.get("text") or "")[:600]
+            tool = body.get("tool")
+            if tool is not None and tool not in ("brief_me", "plan_day", "read_inbox"):
+                return self._err(400, "that tool can't be called directly")
+            if not text.strip() and not tool:
+                return self._err(400, "empty")
+            return self._send(200, brain.turn(get_vault(), text, force_tool=tool))
+        if self.path == "/api/reset":
+            brain.reset()
+            return self._send(200, {"ok": True})
         if self.path == "/api/reindex":
             v = get_vault(rebuild=True)
             return self._send(200, dict(notes=len(v.nodes), built_ms=v.build_ms))
@@ -163,6 +184,9 @@ def main():
     url = f"http://127.0.0.1:{PORT}"
     print(f"JARVIS · {data.describe()} · {len(v.nodes):,} notes, {len(v.edges()):,} links "
           f"· ready in {int((time.time() - t0) * 1000)} ms")
+    st = brain.model_status()
+    print(("model · " + st["detail"] + f" · {brain.MODEL or 'default'} via your Claude subscription")
+          if st["ok"] else ("model · MISSING — " + st["detail"] + " (keyword routing until fixed)"))
     print(f"open {url}   (Ctrl+C to stop)")
     if os.environ.get("JARVIS_OPEN", "1") == "1":
         try:

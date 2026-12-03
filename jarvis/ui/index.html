@@ -13,8 +13,8 @@
 <header class="top">
   <div class="brand">J.A.R.V.I.S.<span class="sub">personal intelligence · <span id="who">—</span></span></div>
   <nav class="nav" aria-label="Views">
-    <span class="on">GRAPH</span><span>·</span><span data-soon="3">BRIEF</span><span>·</span>
-    <span data-soon="3">PLAN</span><span>·</span><span data-soon="5">MEMORY</span><span>·</span>
+    <span class="on">GRAPH</span><span>·</span><span>BRIEF</span><span>·</span>
+    <span>PLAN</span><span>·</span><span data-soon="5">MEMORY</span><span>·</span>
     <span id="nav-status">STATUS</span>
   </nav>
   <div class="clock"><div id="clock">--:--:--</div><div id="date" class="sub"></div></div>
@@ -76,8 +76,16 @@
 </div>
 
 <section class="results" id="results" hidden>
-  <div class="results-head"><span id="results-head"></span><button class="mini" id="results-close">close</button></div>
+  <div class="results-head"><span id="results-head"></span>
+    <span><button class="mini" id="results-new" title="Forget this conversation">new chat</button><button class="mini" id="results-close">close</button></span></div>
+  <div class="exchange">
+    <div class="you" id="you"></div>
+    <div class="say" id="say"></div>
+    <div class="badge-line" id="badge-line" hidden></div>
+  </div>
+  <div class="card-title" id="card-title" hidden></div>
   <ol id="results-list"></ol>
+  <div class="card-note muted small" id="card-note" hidden></div>
 </section>
 
 <footer class="askbar">
@@ -89,8 +97,8 @@
   <div class="buttons">
     <button id="b-mic" disabled title="Voice arrives in build step 4">MIC</button>
     <button id="b-mute" disabled title="Voice arrives in build step 4">MUTE</button>
-    <button id="b-brief" disabled title="Arrives in build step 3">BRIEF</button>
-    <button id="b-plan" disabled title="Arrives in build step 3">PLAN</button>
+    <button id="b-brief" title="Calendar, unread, what slipped">BRIEF</button>
+    <button id="b-plan" title="Five things, ordered by money">PLAN</button>
     <button id="b-memory" disabled title="Arrives in build step 5">MEMORY</button>
   </div>
 </footer>

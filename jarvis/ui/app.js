@@ -9,19 +9,25 @@
   const $ = (id) => document.getElementById(id);
   const EXAMPLES = [
     "which short did best this month?",
-    "what's the deal with Nimbus VPN?",
-    "loop ending",
-    "ideas still in the backlog",
-    "copyright claim",
-    "sponsorship disclosure",
-    "what did I upload yesterday?",
-    "hook in the first two seconds",
+    "where are we with Tandem Fitness?",
+    "check my inbox",
+    "plan my day",
+    "what's my worst movie breakdown this month?",
+    "how much do Shorts pay per thousand views?",
+    "remember that my upload slot is 7pm",
+    "brief me",
   ];
 
   let G = null, graphData = null, status = null;
 
-  async function api(path) {
-    const res = await fetch(path, { headers: { "X-Jarvis-Token": TOKEN } });
+  async function api(path, body) {
+    const opts = { headers: { "X-Jarvis-Token": TOKEN } };
+    if (body !== undefined) {
+      opts.method = "POST";
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(body);
+    }
+    const res = await fetch(path, opts);
     if (!res.ok) throw new Error(`${path} → HTTP ${res.status}`);
     return res.json();
   }
@@ -81,7 +87,11 @@
     const h = $("health"); h.innerHTML = "";
     const row = (cls, label, detail) => { const li = el("li", cls); li.append(el("span", "dot")); const s = el("span"); s.append(el("b", null, label + " "), document.createTextNode(detail)); li.append(s); h.append(li); };
     row("ok", "memory", status.source);
-    row("warn", "model", "not connected — " + status.model.detail);
+    if (status.model.available) row("ok", "model", `${status.model.name} · ${status.model.via}`);
+    else {
+      row("bad", "model", "MISSING — " + status.model.detail);
+      banner("Model missing: " + status.model.detail + " JARVIS is on keyword routing until it's fixed.", "warn");
+    }
     row(status.voice.configured ? "warn" : "bad", "voice", status.voice.configured ? "key found — " + status.voice.detail : "no ELEVENLABS_API_KEY in .env");
     if (!status.demo && status.notes === 0) banner("Real mode, but nothing was indexed. Check JARVIS_FOLDERS in .env.", "warn");
   }
@@ -169,41 +179,65 @@
     }
   }
 
-  // ── ask bar: step 2 = search only, and it says so ──
+  // ── ask bar: conversation ──
   function rotatePlaceholder() {
     let i = 0;
     const q = $("q");
-    const set = () => { q.placeholder = `search your notes — try "${EXAMPLES[i++ % EXAMPLES.length]}"`; };
+    const set = () => { q.placeholder = `ask JARVIS — try "${EXAMPLES[i++ % EXAMPLES.length]}"`; };
     set(); setInterval(set, 4200);
   }
-  async function ask(query) {
-    query = query.trim();
-    if (!query) return;
-    setState("thinking", "searching notes");
-    let res;
-    try { res = await api(`/api/search?q=${encodeURIComponent(query)}`); }
-    catch (e) { setState("error", "search failed"); banner("Search failed: " + e.message); return; }
-    const r = res.results;
-    setState("idle", "standing by");
-    $("results").hidden = false;
-    $("results-head").textContent = r.length
-      ? `KEYWORD SEARCH · ${r.length} NOTES · no model yet (step 3)`
-      : `NOTHING IN YOUR NOTES MATCHES "${query.toUpperCase()}"`;
+  let busy = false;
+  async function ask(text, tool) {
+    text = (text || "").trim();
+    if ((!text && !tool) || busy) return;
+    busy = true;
+    $("q").value = "";
+    $("results").hidden = false; document.body.classList.add("has-results");
+    $("results-head").textContent = "CONVERSATION";
+    $("you").textContent = text || tool.replace("_", " ");
+    const say = $("say"); say.textContent = "thinking…"; say.className = "say pending";
+    $("badge-line").hidden = true; $("card-title").hidden = true; $("card-note").hidden = true;
+    $("results-list").innerHTML = "";
+    setState("thinking", tool ? tool.replace("_", " ") : "deciding");
+    let r;
+    try { r = await api("/api/ask", tool ? { text, tool } : { text }); }
+    catch (e) {
+      busy = false;
+      say.textContent = "I couldn't reach my own server. Is the window running agent/main.py still open?";
+      setState("error", "server unreachable"); banner("Ask failed: " + e.message); return;
+    }
+    busy = false;
+    setState("idle", `${(r.ms / 1000).toFixed(1)} s · ${r.mode === "model" ? r.model : "no model"}`);
+    say.className = "say"; say.textContent = r.say;
+    const bl = $("badge-line");
+    if (r.badge) { bl.textContent = r.badge; bl.className = "badge-line"; bl.hidden = false; }
+    else if (r.mode === "model") { bl.textContent = `MODEL · ${r.model}${r.tool ? " · " + r.tool : ""}`; bl.className = "badge-line ok"; bl.hidden = false; }
+    renderCard(r.card);
+    document.dispatchEvent(new CustomEvent("jarvis:reply", { detail: r }));   // voice hooks in here (step 4)
+  }
+  function renderCard(card) {
     const ol = $("results-list"); ol.innerHTML = "";
+    hits = null;
+    if (!card) { G.setHighlight(null); renderFilters(); return; }
+    $("card-title").textContent = card.title; $("card-title").hidden = false;
+    if (card.note) { $("card-note").textContent = card.note; $("card-note").hidden = false; }
     hits = {};
-    for (const x of r) {
-      hits[x.type] = (hits[x.type] || 0) + 1;
-      const li = el("li"), row = el("div", "row");
-      row.append(swatch(x.type), el("span", "t", x.title), el("span", "n", x.type));
-      li.append(row, el("div", "snip", x.snippet));
-      li.onclick = () => G.focus(x.id, { fly: true });
+    const ids = [];
+    for (const x of card.rows || []) {
+      const li = el("li", (x.tag === "suspicious" ? "suspicious" : "") + (x.node == null ? " nonode" : "")), row = el("div", "row");
+      const t = x.node != null ? G.type[x.node] : null;
+      if (t) { hits[t] = (hits[t] || 0) + 1; ids.push(x.node); }
+      row.append(t ? swatch(t) : el("span", "sw"), el("span", "t", x.title), el("span", "n", x.tag || ""));
+      li.append(row);
+      if (x.meta) li.append(el("div", "meta", x.meta));
+      if (x.sub) li.append(el("div", "snip", x.sub));
+      if (x.node != null) li.onclick = () => G.focus(x.node, { fly: true });
       ol.append(li);
     }
-    G.viewOffsetY = Math.min(260, window.innerHeight * 0.22);   // keep hits above the results box
-    $("results").hidden = false; document.body.classList.add("has-results");
-    G.setHighlight(r.map((x) => x.id));
+    G.viewOffsetY = Math.min(260, window.innerHeight * 0.22);
+    G.setHighlight(ids);
     renderFilters();
-    if (r.length) G.focus(r[0].id, { fly: true });
+    if (ids.length) G.focus(ids[0], { fly: true });
   }
   function closeResults() {
     $("results").hidden = true; document.body.classList.remove("has-results");
@@ -242,6 +276,9 @@
 
     $("ask").addEventListener("submit", (e) => { e.preventDefault(); ask($("q").value); });
     $("results-close").onclick = closeResults;
+    $("results-new").onclick = async () => { await api("/api/reset", {}); closeResults(); };
+    $("b-brief").onclick = () => ask("", "brief_me");
+    $("b-plan").onclick = () => ask("", "plan_day");
     $("path-clear").onclick = () => G.setPath([]);
     $("f-all").onclick = () => { hidden.clear(); G.setHiddenTypes(hidden); renderFilters(); };
     $("f-none").onclick = () => { hidden = new Set(Object.keys(graphData.types)); G.setHiddenTypes(hidden); renderFilters(); };
