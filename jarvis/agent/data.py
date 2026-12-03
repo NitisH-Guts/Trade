@@ -17,6 +17,7 @@ import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # jarvis/
 DEMO_DIR = os.path.join(ROOT, "data", "demo")
+DEMO_ROOTS = ("Channel", "Brands", "Notes")     # the demo's stand-ins for your real folders
 
 TEXT_EXT = {".md", ".markdown", ".txt"}
 PDF_EXT = {".pdf"}
@@ -47,7 +48,7 @@ def demo_mode():
 def roots():
     """The folders JARVIS may read. Demo: the generated fixtures. Real: JARVIS_FOLDERS."""
     if demo_mode():
-        return [os.path.join(DEMO_DIR, "Clients"), os.path.join(DEMO_DIR, "Notes")]
+        return [os.path.join(DEMO_DIR, d) for d in DEMO_ROOTS]
     raw = os.environ.get("JARVIS_FOLDERS", "")
     out = []
     for part in re.split(r"[:\n]", raw):
@@ -59,7 +60,7 @@ def roots():
 
 def ensure_demo():
     """Demo data is generated, not committed. Build it on first run."""
-    if demo_mode() and not os.path.isdir(os.path.join(DEMO_DIR, "Clients")):
+    if demo_mode() and not os.path.isdir(os.path.join(DEMO_DIR, DEMO_ROOTS[0])):
         import importlib.util
         spec = importlib.util.spec_from_file_location(
             "generate_demo", os.path.join(ROOT, "data", "generate_demo.py"))

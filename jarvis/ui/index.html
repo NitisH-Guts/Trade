@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="jarvis-token" content="__JARVIS_TOKEN__">
+<title>J.A.R.V.I.S.</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<canvas id="graph" aria-label="Knowledge graph"></canvas>
+
+<header class="top">
+  <div class="brand">J.A.R.V.I.S.<span class="sub">personal intelligence · <span id="who">—</span></span></div>
+  <nav class="nav" aria-label="Views">
+    <span class="on">GRAPH</span><span>·</span><span data-soon="3">BRIEF</span><span>·</span>
+    <span data-soon="3">PLAN</span><span>·</span><span data-soon="5">MEMORY</span><span>·</span>
+    <span id="nav-status">STATUS</span>
+  </nav>
+  <div class="clock"><div id="clock">--:--:--</div><div id="date" class="sub"></div></div>
+</header>
+
+<div id="banner" class="banner" hidden></div>
+
+<aside class="panel left">
+  <section>
+    <h2>SYSTEM <span class="badge" id="mode">—</span></h2>
+    <dl class="stats">
+      <div><dt>notes</dt><dd id="s-notes">—</dd></div>
+      <div><dt>links</dt><dd id="s-links">—</dd></div>
+      <div><dt>types</dt><dd id="s-types">—</dd></div>
+      <div><dt>indexed</dt><dd id="s-ms">—</dd></div>
+    </dl>
+    <ul class="health" id="health"></ul>
+  </section>
+  <section class="inspector" id="inspector">
+    <h2>INSPECTOR</h2>
+    <div id="insp-empty" class="muted">Click a node. Shift-click a second one to trace the path between them.</div>
+    <div id="insp" hidden>
+      <div class="insp-head"><span class="chip" id="insp-type"></span><span class="muted" id="insp-deg"></span></div>
+      <h3 id="insp-title"></h3>
+      <div class="muted small" id="insp-path"></div>
+      <div class="insp-body" id="insp-body"></div>
+      <h4>LINKED</h4>
+      <ul class="links" id="insp-links"></ul>
+    </div>
+  </section>
+  <section>
+    <h2>TOP HUBS</h2>
+    <ol class="hubs" id="hubs"></ol>
+  </section>
+</aside>
+
+<aside class="panel right">
+  <section class="reactor-wrap">
+    <div class="reactor" id="reactor" data-state="idle">
+      <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
+      <div class="core"></div>
+      <div class="bars" id="bars"></div>
+    </div>
+    <div class="reactor-label"><span id="state">IDLE</span><span class="muted small" id="state-detail">standing by</span></div>
+  </section>
+  <section>
+    <h2>FILTER <button class="mini" id="f-all">all</button><button class="mini" id="f-none">none</button></h2>
+    <ul class="filters" id="filters"></ul>
+  </section>
+  <section id="path-box" hidden>
+    <h2>PATH <button class="mini" id="path-clear">clear</button></h2>
+    <ol class="path" id="path"></ol>
+  </section>
+</aside>
+
+<div class="centre-count">
+  <div class="label muted small" id="count-label">NOTES INDEXED</div>
+  <div class="big" id="count">0</div>
+</div>
+
+<section class="results" id="results" hidden>
+  <div class="results-head"><span id="results-head"></span><button class="mini" id="results-close">close</button></div>
+  <ol id="results-list"></ol>
+</section>
+
+<footer class="askbar">
+  <form id="ask" autocomplete="off">
+    <span class="prompt">›</span>
+    <input id="q" type="text" maxlength="300" aria-label="Ask JARVIS">
+    <span class="kbd">/</span>
+  </form>
+  <div class="buttons">
+    <button id="b-mic" disabled title="Voice arrives in build step 4">MIC</button>
+    <button id="b-mute" disabled title="Voice arrives in build step 4">MUTE</button>
+    <button id="b-brief" disabled title="Arrives in build step 3">BRIEF</button>
+    <button id="b-plan" disabled title="Arrives in build step 3">PLAN</button>
+    <button id="b-memory" disabled title="Arrives in build step 5">MEMORY</button>
+  </div>
+</footer>
+
+<script src="/graph.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""
+JARVIS server. Standard library only.
+
+    python3 agent/main.py            # then open http://127.0.0.1:8730
+
+Security, kept deliberately simple:
+  * binds to 127.0.0.1 only — nothing on your network can reach it;
+  * checks the Host header on every request (blocks DNS-rebinding pages);
+  * every /api call needs a random token minted at launch and embedded in the
+    page, and cross-origin requests are refused;
+  * keys in .env stay in this process. The browser never sees them.
+"""
+import json
+import os
+import secrets
+import sys
+import threading
+import time
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import data   # noqa: E402
+data.load_env()
+import vault  # noqa: E402
+
+ROOT = data.ROOT
+UI_DIR = os.path.join(ROOT, "ui")
+PORT = int(os.environ.get("JARVIS_PORT", "8730"))
+TOKEN = secrets.token_urlsafe(24)
+MAX_BODY = 64 * 1024
+STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
+          "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+          "/graph.js": ("graph.js", "text/javascript; charset=utf-8"),
+          "/styles.css": ("styles.css", "text/css; charset=utf-8")}
+
+_VAULT = None
+_VAULT_LOCK = threading.Lock()
+
+
+def get_vault(rebuild=False):
+    global _VAULT
+    with _VAULT_LOCK:
+        if _VAULT is None or rebuild:
+            _VAULT = vault.Vault().build()
+        return _VAULT
+
+
+def status():
+    v = get_vault()
+    return dict(
+        demo=data.demo_mode(), source=data.describe(),
+        notes=len(v.nodes), links=len(v.edges()), built_ms=v.build_ms,
+        # Step 3 wires the model, step 4 the voice. Until then the UI says so out loud.
+        model=dict(available=False, detail="conversation arrives in build step 3"),
+        voice=dict(configured=bool(os.environ.get("ELEVENLABS_API_KEY")),
+                   detail="voice arrives in build step 4"),
+    )
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "JARVIS"
+    sys_version = ""
+
+    def log_message(self, fmt, *args):      # quiet console; errors still surface
+        pass
+
+    # ── guards ──
+    def _host_ok(self):
+        return self.headers.get("Host", "") in {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
+
+    def _origin_ok(self):
+        origin = self.headers.get("Origin")
+        return origin is None or origin in {f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"}
+
+    def _token_ok(self):
+        return secrets.compare_digest(self.headers.get("X-Jarvis-Token", ""), TOKEN)
+
+    def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body, ensure_ascii=False).encode()
+        elif isinstance(body, str):
+            body = body.encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _err(self, code, msg):
+        self._send(code, {"error": msg})
+
+    # ── routes ──
+    def do_GET(self):
+        if not self._host_ok():
+            return self._err(403, "bad host")
+        url = urllib.parse.urlparse(self.path)
+        if url.path in STATIC:
+            name, ctype = STATIC[url.path]
+            with open(os.path.join(UI_DIR, name), "rb") as fh:
+                body = fh.read()
+            if name == "index.html":
+                body = body.replace(b"__JARVIS_TOKEN__", TOKEN.encode())
+            csp = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                   "img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; "
+                   "frame-ancestors 'none'; base-uri 'none'")
+            return self._send(200, body, ctype, {"Content-Security-Policy": csp})
+        if not url.path.startswith("/api/"):
+            return self._err(404, "not found")
+        if not (self._origin_ok() and self._token_ok()):
+            return self._err(403, "forbidden")
+        q = urllib.parse.parse_qs(url.query)
+        v = get_vault()
+        if url.path == "/api/status":
+            return self._send(200, status())
+        if url.path == "/api/graph":
+            g = v.graph_json()
+            g["hubs"] = [n["id"] for n in v.hubs(12)]
+            return self._send(200, g)
+        if url.path == "/api/note":
+            try:
+                i = int(q.get("id", ["-1"])[0])
+                n = v.nodes[i]
+            except (ValueError, IndexError):
+                return self._err(404, "no such note")
+            body = v.body[i]
+            return self._send(200, dict(
+                id=i, title=n["title"], type=n["type"], rel=n["rel"], root=n["root"], date=n["date"],
+                deg=n["deg"], body=body[:20000], truncated=len(body) > 20000,
+                neighbours=sorted(([j, v.nodes[j]["title"], v.nodes[j]["type"], v.nodes[j]["deg"]]
+                                   for j in v.adj[i]), key=lambda x: -x[3])[:60]))
+        if url.path == "/api/search":
+            query = (q.get("q", [""])[0])[:300]
+            return self._send(200, dict(query=query, results=v.search(query, k=12)))
+        return self._err(404, "not found")
+
+    def do_POST(self):
+        if not self._host_ok():
+            return self._err(403, "bad host")
+        if not (self._origin_ok() and self._token_ok()):
+            return self._err(403, "forbidden")
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > MAX_BODY:
+            return self._err(413, "too large")
+        self.rfile.read(length)
+        if self.path == "/api/reindex":
+            v = get_vault(rebuild=True)
+            return self._send(200, dict(notes=len(v.nodes), built_ms=v.build_ms))
+        return self._err(404, "not found")
+
+
+def main():
+    t0 = time.time()
+    v = get_vault()
+    srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    url = f"http://127.0.0.1:{PORT}"
+    print(f"JARVIS · {data.describe()} · {len(v.nodes):,} notes, {len(v.edges()):,} links "
+          f"· ready in {int((time.time() - t0) * 1000)} ms")
+    print(f"open {url}   (Ctrl+C to stop)")
+    if os.environ.get("JARVIS_OPEN", "1") == "1":
+        try:
+            import webbrowser
+            threading.Timer(0.4, lambda: webbrowser.open(url)).start()
+        except Exception:
+            pass
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("\nstopped")
+
+
+if __name__ == "__main__":
+    main()

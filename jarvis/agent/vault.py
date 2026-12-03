@@ -142,7 +142,8 @@ class Vault:
                      rel=self.nodes[i]["rel"], snippet=self.snippet(i, q)) for i, s in ranked[:k]]
 
     def snippet(self, i, q, width=180):
-        body = re.sub(r"\s+", " ", _WIKI.sub(lambda m: m.group(1), self.body[i])).strip()
+        body = _WIKI.sub(lambda m: m.group(1), _H1.sub("", self.body[i], count=1))
+        body = re.sub(r"\s+", " ", body).strip()
         low = body.lower()
         pos = min((low.find(t) for t in q if low.find(t) >= 0), default=0)
         start = max(0, pos - width // 3)
