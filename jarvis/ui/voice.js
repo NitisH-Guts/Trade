@@ -36,7 +36,7 @@
 
   const V = {
     on: false, stream: null, ctx: null, analyser: null, outAnalyser: null, timer: null,
-    recorder: null, chunks: [], mime: "", recStart: 0,
+    recorder: null, mime: "", recStart: 0,
     floor: 0, threshold: 0.02, speechStart: 0, lastVoice: 0, deafUntil: 0,
     busy: false, speaking: false, audio: null, endSpeech: null, cancelled: false,
     muted: false, liveSince: 0, maxLevel: 0, deadWarned: false, ok: false,
@@ -92,14 +92,18 @@
   }
   function startRecorder() {
     stopRecorder(true);
-    V.chunks = [];
     try {
       V.recorder = new MediaRecorder(V.stream, V.mime ? { mimeType: V.mime } : undefined);
     } catch (e) {
       fail("This browser can't record audio (MediaRecorder failed: " + e.message + ").");
       return;
     }
-    V.recorder.ondataavailable = (e) => { if (e.data && e.data.size) V.chunks.push(e.data); };
+    // Each recorder gets its own chunk list. A stopped recorder flushes one last chunk
+    // asynchronously; with a shared list that orphan fragment led the next clip and
+    // ElevenLabs rejected it as "file is corrupted".
+    const chunks = [];
+    V.recorder.chunks = chunks;
+    V.recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
     V.recorder.start(250);
     V.recStart = performance.now();
   }
@@ -108,7 +112,7 @@
     V.recorder = null;
     if (!r || r.state === "inactive") return Promise.resolve(null);
     return new Promise((resolve) => {
-      r.onstop = () => resolve(discard ? null : new Blob(V.chunks, { type: (V.mime || "audio/webm").split(";")[0] }));
+      r.onstop = () => resolve(discard ? null : new Blob(r.chunks, { type: (V.mime || "audio/webm").split(";")[0] }));
       try { r.stop(); } catch (e) { resolve(null); }
     });
   }
