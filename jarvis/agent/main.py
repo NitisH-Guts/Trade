@@ -26,15 +26,18 @@ import data   # noqa: E402
 data.load_env()
 import vault  # noqa: E402
 import brain  # noqa: E402
+import voice  # noqa: E402
 
 ROOT = data.ROOT
 UI_DIR = os.path.join(ROOT, "ui")
 PORT = int(os.environ.get("JARVIS_PORT", "8730"))
 TOKEN = secrets.token_urlsafe(24)
 MAX_BODY = 64 * 1024
+MAX_AUDIO = 8 * 1024 * 1024          # ~4 minutes of opus; a turn is a few seconds
 STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/app.js": ("app.js", "text/javascript; charset=utf-8"),
           "/graph.js": ("graph.js", "text/javascript; charset=utf-8"),
+          "/voice.js": ("voice.js", "text/javascript; charset=utf-8"),
           "/styles.css": ("styles.css", "text/css; charset=utf-8")}
 
 _VAULT = None
@@ -55,14 +58,19 @@ def _model():
                 via="your Claude subscription (claude CLI)")
 
 
+def _voice():
+    st = voice.status()
+    return dict(configured=st["configured"], ok=st["ok"], detail=st["detail"], voice=st.get("voice"),
+                chars_left=st.get("chars_left"))
+
+
 def status():
     v = get_vault()
     return dict(
         demo=data.demo_mode(), source=data.describe(),
         notes=len(v.nodes), links=len(v.edges()), built_ms=v.build_ms,
         model=_model(),
-        voice=dict(configured=bool(os.environ.get("ELEVENLABS_API_KEY")),
-                   detail="voice arrives in build step 4"),
+        voice=_voice(),
     )
 
 
@@ -153,9 +161,25 @@ class Handler(BaseHTTPRequestHandler):
         if not (self._origin_ok() and self._token_ok()):
             return self._err(403, "forbidden")
         length = int(self.headers.get("Content-Length") or 0)
-        if length > MAX_BODY:
+        if length > (MAX_AUDIO if self.path == "/api/listen" else MAX_BODY):
             return self._err(413, "too large")
         raw = self.rfile.read(length)
+        if self.path == "/api/listen":
+            # Raw audio from MediaRecorder -> ElevenLabs Scribe -> transcript. Key never leaves here.
+            try:
+                text = voice.transcribe(raw, self.headers.get("Content-Type", "audio/webm"))
+            except voice.VoiceError as e:
+                return self._send(502, {"error": str(e)})
+            return self._send(200, {"text": text})
+        if self.path == "/api/speak":
+            try:
+                text = str(json.loads(raw or b"{}").get("text") or "")
+                audio = voice.speak(text)
+            except (json.JSONDecodeError, AttributeError):
+                return self._err(400, "bad json")
+            except voice.VoiceError as e:
+                return self._send(502, {"error": str(e)})
+            return self._send(200, audio, "audio/mpeg")
         try:
             body = json.loads(raw or b"{}")
         except json.JSONDecodeError:
@@ -187,6 +211,8 @@ def main():
     st = brain.model_status()
     print(("model · " + st["detail"] + f" · {brain.MODEL or 'default'} via your Claude subscription")
           if st["ok"] else ("model · MISSING — " + st["detail"] + " (keyword routing until fixed)"))
+    vs = voice.status()
+    print("voice · " + vs["detail"] if vs["ok"] else "voice · OFF — " + vs["detail"])
     print(f"open {url}   (Ctrl+C to stop)")
     if os.environ.get("JARVIS_OPEN", "1") == "1":
         try:

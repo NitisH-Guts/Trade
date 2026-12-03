@@ -70,7 +70,7 @@
     const bars = $("bars");
     for (let i = 0; i < 48; i++) {
       const b = el("i");
-      b.style.transform = `rotate(${(i / 48) * 360}deg) translate(0, -72px)`;
+      b.style.setProperty("--rot", `${(i / 48) * 360}deg`);
       bars.appendChild(b);
     }
   }
@@ -92,7 +92,11 @@
       row("bad", "model", "MISSING — " + status.model.detail);
       banner("Model missing: " + status.model.detail + " JARVIS is on keyword routing until it's fixed.", "warn");
     }
-    row(status.voice.configured ? "warn" : "bad", "voice", status.voice.configured ? "key found — " + status.voice.detail : "no ELEVENLABS_API_KEY in .env");
+    if (status.voice.ok) row("ok", "voice", status.voice.detail);
+    else {
+      row("bad", "voice", "OFF — " + status.voice.detail);
+      banner("Voice is off: " + status.voice.detail + " Typing still works.", "warn");
+    }
     if (!status.demo && status.notes === 0) banner("Real mode, but nothing was indexed. Check JARVIS_FOLDERS in .env.", "warn");
   }
 
@@ -199,12 +203,15 @@
     $("badge-line").hidden = true; $("card-title").hidden = true; $("card-note").hidden = true;
     $("results-list").innerHTML = "";
     setState("thinking", tool ? tool.replace("_", " ") : "deciding");
+    document.dispatchEvent(new CustomEvent("jarvis:thinking"));          // mic goes deaf while thinking
     let r;
     try { r = await api("/api/ask", tool ? { text, tool } : { text }); }
     catch (e) {
       busy = false;
       say.textContent = "I couldn't reach my own server. Is the window running agent/main.py still open?";
-      setState("error", "server unreachable"); banner("Ask failed: " + e.message); return;
+      setState("error", "server unreachable"); banner("Ask failed: " + e.message);
+      document.dispatchEvent(new CustomEvent("jarvis:reply", { detail: { say: "" } }));   // releases the mic
+      return;
     }
     busy = false;
     setState("idle", `${(r.ms / 1000).toFixed(1)} s · ${r.mode === "model" ? r.model : "no model"}`);
@@ -266,11 +273,13 @@
     window.__jarvis = { G };          // handy in devtools
     const reserve = () => {            // labels never draw over the counter
       const c = document.querySelector(".centre-count").getBoundingClientRect();
-      G.reserved = [[c.left - 20, c.top - 6, c.right + 20, c.bottom + 4]];
+      G.reserved = [[c.left - 20, c.top - 6, c.right + 20, c.bottom + 4], [0, 0, window.innerWidth, 78]];
     };
     reserve(); window.addEventListener("resize", reserve);
     for (const [id, title] of graphData.nodes) if (!titleIndex.has(title.toLowerCase())) titleIndex.set(title.toLowerCase(), id);
     renderStatus(); renderHubs(); renderFilters();
+    window.JarvisApp = { ask, setState, banner, status: () => status };
+    if (window.JarvisVoice) window.JarvisVoice.init(status);
     countUp($("count"), status.notes);
     setState("idle", "standing by");
 

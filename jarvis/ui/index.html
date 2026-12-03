@@ -59,6 +59,7 @@
       <div class="bars" id="bars"></div>
     </div>
     <div class="reactor-label"><span id="state">IDLE</span><span class="muted small" id="state-detail">standing by</span></div>
+    <div class="meter" id="meter" title="Microphone level"><i></i></div>
   </section>
   <section>
     <h2>FILTER <button class="mini" id="f-all">all</button><button class="mini" id="f-none">none</button></h2>
@@ -88,6 +89,8 @@
   <div class="card-note muted small" id="card-note" hidden></div>
 </section>
 
+<div id="caption" class="caption" hidden></div>
+
 <footer class="askbar">
   <form id="ask" autocomplete="off">
     <span class="prompt">›</span>
@@ -95,8 +98,8 @@
     <span class="kbd">/</span>
   </form>
   <div class="buttons">
-    <button id="b-mic" disabled title="Voice arrives in build step 4">MIC</button>
-    <button id="b-mute" disabled title="Voice arrives in build step 4">MUTE</button>
+    <button id="b-mic" disabled>MIC</button>
+    <button id="b-mute" disabled>MUTE</button>
     <button id="b-brief" title="Calendar, unread, what slipped">BRIEF</button>
     <button id="b-plan" title="Five things, ordered by money">PLAN</button>
     <button id="b-memory" disabled title="Arrives in build step 5">MEMORY</button>
@@ -104,6 +107,7 @@
 </footer>
 
 <script src="/graph.js"></script>
+<script src="/voice.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

@@ -53,7 +53,7 @@ def roots():
         return [os.path.join(DEMO_DIR, d) for d in DEMO_ROOTS]
     raw = os.environ.get("JARVIS_FOLDERS", "")
     out = []
-    for part in re.split(r"[:\n]", raw):
+    for part in re.split("[" + re.escape(os.pathsep) + r"\n]", raw):   # ";" on Windows, ":" elsewhere
         part = part.strip()
         if part:
             out.append(os.path.realpath(os.path.expanduser(part)))
