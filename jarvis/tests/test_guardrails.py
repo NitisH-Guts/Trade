@@ -88,7 +88,9 @@ class NeverWriteYourFolders(unittest.TestCase):
         for f in AGENT_FILES:
             for m in re.finditer(r"open\([^)]*?,\s*[\"']([wax+]b?)[\"']", source(f)):
                 writers.setdefault(f, set()).add(m.group(1))
-        self.assertEqual(set(writers), {"memory.py", "brain.py"}, writers)
+        self.assertEqual(set(writers), {"memory.py", "brain.py", "data.py"}, writers)
+        self.assertEqual(writers["data.py"], {"w"})
+        self.assertEqual(source("data.py").count('"w"'), 1)     # only the demo stamp, under data/demo
         self.assertEqual(writers["memory.py"], {"x"})           # never overwrite a memory
         for bad in ("os.remove", "os.unlink", "shutil.rmtree", "os.rename", "shutil.move", "os.replace"):
             for f in AGENT_FILES:
@@ -234,6 +236,7 @@ class KeyNeverReachesTheBrowser(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.srv.shutdown()
+        cls.srv.server_close()
 
     def get(self, path, headers=None):
         req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", headers=headers or {})
@@ -241,7 +244,8 @@ class KeyNeverReachesTheBrowser(unittest.TestCase):
             with urllib.request.urlopen(req, timeout=10) as r:
                 return r.status, r.read()
         except urllib.error.HTTPError as e:
-            return e.code, e.read()
+            with e:
+                return e.code, e.read()
 
     def test_key_absent_from_page_scripts_and_status(self):
         token = self.main.TOKEN

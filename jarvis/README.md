@@ -65,7 +65,7 @@ as a follow-up. It keeps the last 10 turns. **new chat** clears them.
 `JARVIS_DEMO` is read in one place only (`agent/data.py`), and **the default is demo**.
 
 - `JARVIS_DEMO=1`: an invented YouTube Shorts channel ("Guts Shorts", 1,228 notes, brands, deals,
-  inbox, calendar), generated on first run into `data/demo/` from a fixed seed. Nothing is real,
+  inbox, calendar), generated on first run into `data/demo/` from a fixed seed, and rebuilt automatically when an update changes it. Nothing is real,
   so it's safe to screen-record.
 - `JARVIS_DEMO=0`: your own folders, **read-only**. List them in `.env`:
 
@@ -96,7 +96,7 @@ clever prompt can't talk the model out of them:
 1. **Never sends anything.** There is no mail or messaging code. The model runs with no tools, or
    with only web search and fetch for research.
 2. **Never writes to your folders.** `data.py` opens files read-only, and only inside your folders.
-   The only writes are `memory/` (facts) and `.cache/` (scratch).
+   The only writes are `memory/` (facts), `.cache/` (scratch) and the generated demo data.
 3. **Never writes memory silently.** Every write is spoken back exactly.
 4. **Never spends.** The only paid call is the voice you set up, capped at 600 characters a reply.
 5. **Never invents.** A miss is "Not in your files."

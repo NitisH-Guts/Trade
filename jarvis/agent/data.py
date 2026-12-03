@@ -6,8 +6,9 @@ checkable in one place:
 
   * JARVIS_DEMO is read here and nowhere else. Default is demo — you opt IN to
     your real life by setting JARVIS_DEMO=0.
-  * Your folders are opened read-only. Nothing in this file writes, moves or
-    deletes. (memory.py writes to memory/ and is the only writer in the app.)
+  * Your folders are opened read-only. Nothing here writes, moves or deletes
+    them. The one write in this file is the demo fixtures' version stamp under
+    data/demo/. (memory.py writes to memory/; that's where your facts go.)
   * A path is only ever read if it resolves inside one of the configured roots,
     so a symlink or a crafted "../" can't walk out of them.
 """
@@ -60,15 +61,33 @@ def roots():
     return out
 
 
+def _demo_stamp():
+    """Fingerprint of the generator, so demo data rebuilds when the generator changes."""
+    import hashlib
+    with open(os.path.join(ROOT, "data", "generate_demo.py"), "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()[:16]
+
+
 def ensure_demo():
-    """Demo data is generated, not committed. Build it on first run."""
-    if demo_mode() and not os.path.isdir(os.path.join(DEMO_DIR, DEMO_ROOTS[0])):
+    """Demo data is generated, not committed. Build it on first run, and again after updates."""
+    if not demo_mode():
+        return
+    stamp_file = os.path.join(DEMO_DIR, "_feeds", "stamp")
+    try:
+        with open(stamp_file, encoding="utf-8") as fh:
+            current = fh.read().strip() == _demo_stamp()
+    except OSError:
+        current = False
+    if not current:
         import importlib.util
         spec = importlib.util.spec_from_file_location(
             "generate_demo", os.path.join(ROOT, "data", "generate_demo.py"))
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         mod.main(quiet=True)
+        os.makedirs(os.path.dirname(stamp_file), exist_ok=True)
+        with open(stamp_file, "w", encoding="utf-8") as fh:     # demo fixtures only, never your folders
+            fh.write(_demo_stamp())
 
 
 def describe():
