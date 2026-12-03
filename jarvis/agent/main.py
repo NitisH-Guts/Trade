@@ -27,6 +27,7 @@ data.load_env()
 import vault  # noqa: E402
 import brain  # noqa: E402
 import voice  # noqa: E402
+import memory  # noqa: E402
 
 ROOT = data.ROOT
 UI_DIR = os.path.join(ROOT, "ui")
@@ -72,6 +73,17 @@ def status():
         model=_model(),
         voice=_voice(),
     )
+
+
+def memory_card():
+    """What JARVIS remembers about Guts, newest first. Read-only view of memory/."""
+    facts = memory.recall(200)
+    rows = [dict(title=f, meta=f"{d} · memory/{name}", sub="", tag="memory", node=None)
+            for name, d, f in facts]
+    return dict(count=len(facts), card=dict(
+        kind="memory", title=f"Memory · {len(facts)} fact{'s' if len(facts) != 1 else ''}", rows=rows,
+        note=("JARVIS only writes here when you say \"remember ...\", and reads back what it wrote. "
+              "To forget something, delete its file in the jarvis/memory folder.")))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -150,6 +162,8 @@ class Handler(BaseHTTPRequestHandler):
                 deg=n["deg"], body=body[:20000], truncated=len(body) > 20000,
                 neighbours=sorted(([j, v.nodes[j]["title"], v.nodes[j]["type"], v.nodes[j]["deg"]]
                                    for j in v.adj[i]), key=lambda x: -x[3])[:60]))
+        if url.path == "/api/memory":
+            return self._send(200, memory_card())
         if url.path == "/api/search":
             query = (q.get("q", [""])[0])[:300]
             return self._send(200, dict(query=query, results=v.search(query, k=12)))

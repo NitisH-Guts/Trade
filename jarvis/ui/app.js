@@ -246,6 +246,18 @@
     renderFilters();
     if (ids.length) G.focus(ids[0], { fly: true });
   }
+  async function showMemory() {
+    let r;
+    try { r = await api("/api/memory"); } catch (e) { banner("Memory failed: " + e.message); return; }
+    $("results").hidden = false; document.body.classList.add("has-results");
+    $("results-head").textContent = "MEMORY";
+    $("you").textContent = "what do you remember about me?";
+    const say = $("say"); say.className = "say";
+    say.textContent = r.count ? `${r.count} thing${r.count === 1 ? "" : "s"} remembered. Newest first.`
+                              : "Nothing yet. Say \"remember …\" and I'll write it down here.";
+    $("badge-line").hidden = true; $("card-title").hidden = true; $("card-note").hidden = true;
+    renderCard(r.card);
+  }
   function closeResults() {
     $("results").hidden = true; document.body.classList.remove("has-results");
     G.viewOffsetY = 0; hits = null; G.setHighlight(null); renderFilters();
@@ -288,10 +300,11 @@
     $("results-new").onclick = async () => { await api("/api/reset", {}); closeResults(); };
     $("b-brief").onclick = () => ask("", "brief_me");
     $("b-plan").onclick = () => ask("", "plan_day");
+    $("b-memory").onclick = showMemory;
+    $("nav-memory").onclick = showMemory;
     $("path-clear").onclick = () => G.setPath([]);
     $("f-all").onclick = () => { hidden.clear(); G.setHiddenTypes(hidden); renderFilters(); };
     $("f-none").onclick = () => { hidden = new Set(Object.keys(graphData.types)); G.setHiddenTypes(hidden); renderFilters(); };
-    document.querySelectorAll("[data-soon]").forEach((n) => (n.title = `arrives in build step ${n.dataset.soon}`));
     window.addEventListener("keydown", (e) => {
       if (e.key === "/" && document.activeElement !== $("q")) { e.preventDefault(); $("q").focus(); }
       if (e.key === "Escape") { $("q").blur(); closeResults(); G.clearFocus(); }
