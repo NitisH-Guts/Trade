@@ -227,6 +227,7 @@ def main():
           if st["ok"] else ("model · MISSING — " + st["detail"] + " (keyword routing until fixed)"))
     vs = voice.status()
     print("voice · " + vs["detail"] if vs["ok"] else "voice · OFF — " + vs["detail"])
+    threading.Thread(target=brain.prewarm, args=(v,), daemon=True).start()
     print(f"open {url}   (Ctrl+C to stop)")
     if os.environ.get("JARVIS_OPEN", "1") == "1":
         try:
@@ -238,6 +239,8 @@ def main():
         srv.serve_forever()
     except KeyboardInterrupt:
         print("\nstopped")
+    finally:
+        brain.shutdown()
 
 
 if __name__ == "__main__":

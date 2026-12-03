@@ -119,8 +119,22 @@ That runs 23 tests with no network and no model calls.
 
 - **Claude:** nothing extra. It uses your subscription's normal limits. A typical question is two
   short `claude -p` calls (decide, then phrase the answer), about 1.5k tokens each, a few seconds total.
-  Research uses more because it reads web pages. Set `JARVIS_MODEL=haiku` in `.env` for faster, lighter
-  replies.
+  Research uses more because it reads web pages.
+
+## Speed
+
+Starting Claude Code costs about 3 seconds per call, more than the model itself. So JARVIS keeps one
+Claude Code process already running, with a spare starting up in the background, and recycles it every
+few calls (and when your memory changes) so it never builds up old context. Measured here:
+
+| | before | now |
+|---|---|---|
+| small talk ("can you hear me?") | 5.4 s | 2.8 s |
+| a question about your files | 6.6–9.9 s | 4–6 s |
+| BRIEF / PLAN buttons | ~8 s | instant |
+
+The buttons skip the model entirely, because their spoken line is already exact. Set `JARVIS_WARM=0`
+to turn the warm process off. `JARVIS_MODEL=haiku` is not noticeably faster, because start-up dominates.
 - **ElevenLabs:** the free plan includes a monthly character allowance, shown live in the SYSTEM panel
   ("Lily · 9,173 characters left"). Replies are one or two sentences, so the free plan covers a couple
   of hundred spoken answers a month. Listening (Scribe) also draws on your plan. Check usage on

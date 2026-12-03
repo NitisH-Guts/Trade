@@ -11,14 +11,23 @@ subscription. Two hard rules, enforced here:
 The CLI runs with NO tools (`--tools ""`) for talking and routing, and with
 only WebSearch + WebFetch for research_web. It cannot send, write or delete.
 
+Speed: starting the CLI costs ~3 s per call. Talking and routing therefore go
+through a WARM process (stream-json in/out) that is already booted, with a
+spare booting in the background. It is recycled every few calls and whenever
+the system prompt changes (new memory, new day), so it never carries stale
+context. Research still uses a one-off process (it needs web tools).
+
 When no model is reachable, routing still works: explicit commands and small
 talk are matched by pattern, everything else is scored against your files.
 The reply is marked "model missing" — keyword matching is never passed off as
 the model talking.
 """
+import atexit
 import collections
+import hashlib
 import json
 import os
+import queue
 import re
 import shlex
 import shutil
@@ -34,6 +43,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(data.ROOT, ".cache")
 MODEL = os.environ.get("JARVIS_MODEL", "sonnet").strip()
 TIMEOUT = int(os.environ.get("JARVIS_TIMEOUT", "90"))
+WARM = os.environ.get("JARVIS_WARM", "1") != "0"
+WARM_CALLS = 6          # recycle after this many calls (3 turns) so context stays small
 STRIP_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ELEVENLABS_API_KEY", "FISH_AUDIO_API_KEY")
 
 HISTORY = collections.deque(maxlen=10)      # last ~10 turns, so follow-ups resolve
@@ -63,8 +74,8 @@ def _env():
 
 
 def model_status(refresh=False):
-    """Is the model reachable? Cached for 60s; one `claude --version` call."""
-    if not refresh and time.time() - _STATUS["checked"] < 60:
+    """Is the model reachable? One `claude --version` call, cached (10 min once it works)."""
+    if not refresh and time.time() - _STATUS["checked"] < (600 if _STATUS["ok"] else 60):
         return dict(_STATUS)
     base = _claude()
     if not base:
@@ -81,23 +92,129 @@ def model_status(refresh=False):
     return dict(_STATUS)
 
 
-def _run(system, prompt, tool_list="", timeout=TIMEOUT):
-    """tool_list is both what exists and what is pre-approved: headless runs can't ask permission."""
-    """One headless turn. Returns the model's text. Raises RuntimeError on any failure."""
+def _cmd(system, tool_list, stream):
+    """The one place the CLI command line is built. Never --bare."""
     base = _claude()
     if not base:
         raise RuntimeError("claude not found")
     os.makedirs(CACHE, exist_ok=True)
-    sp = os.path.join(CACHE, f"system-{os.getpid()}-{threading.get_ident()}.md")
+    tag = hashlib.sha256(system.encode()).hexdigest()[:12]
+    sp = os.path.join(CACHE, f"system-{tag}.md")       # same content -> same file; safe to share
     with open(sp, "w", encoding="utf-8") as fh:
         fh.write(system)
-    cmd = base + ["-p", "--output-format", "json", "--system-prompt-file", sp,
+    cmd = base + ["-p", "--system-prompt-file", sp,
                   "--tools", tool_list, "--strict-mcp-config", "--no-session-persistence",
                   "--setting-sources", ""]
+    cmd += (["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]
+            if stream else ["--output-format", "json"])
     if tool_list:
         cmd += ["--allowedTools", tool_list]
     if MODEL:
         cmd += ["--model", MODEL]
+    return cmd
+
+
+class _Warm:
+    """A booted `claude -p` that takes one message per line and answers each with a result event."""
+
+    def __init__(self, system):
+        self.system = system
+        self.calls = 0
+        self.lines = queue.Queue()
+        self.proc = subprocess.Popen(_cmd(system, "", stream=True), stdin=subprocess.PIPE,
+                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                                     encoding="utf-8", cwd=CACHE, env=_env(), bufsize=1)
+        threading.Thread(target=self._pump, daemon=True).start()   # pipes can't be select()ed on Windows
+
+    def _pump(self):
+        for line in self.proc.stdout:
+            self.lines.put(line)
+        self.lines.put(None)
+
+    def alive(self):
+        return self.proc.poll() is None
+
+    def ask(self, prompt, timeout):
+        msg = {"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": prompt}]}}
+        try:
+            self.proc.stdin.write(json.dumps(msg, ensure_ascii=False) + "\n")
+            self.proc.stdin.flush()
+        except (OSError, ValueError):
+            raise RuntimeError("model process closed")
+        self.calls += 1
+        deadline = time.time() + timeout
+        while True:
+            try:
+                line = self.lines.get(timeout=max(0.1, deadline - time.time()))
+            except queue.Empty:
+                self.close()
+                raise RuntimeError(f"model took longer than {timeout}s")
+            if line is None:
+                raise RuntimeError("model process exited")
+            try:
+                ev = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if ev.get("type") == "result":
+                if ev.get("is_error"):
+                    raise RuntimeError(str(ev.get("result") or "model error")[:300])
+                return str(ev.get("result") or "")
+
+    def close(self):
+        try:
+            self.proc.kill()
+        except OSError:
+            pass
+
+
+_POOL = {"cur": None, "spare": None}
+
+
+def _warm_run(system, prompt, timeout):
+    cur, spare = _POOL["cur"], _POOL["spare"]
+    if not (cur and cur.alive() and cur.system == system and cur.calls < WARM_CALLS):
+        if cur:
+            cur.close()
+        if spare and spare.alive() and spare.system == system:
+            cur, spare = spare, None
+        else:
+            if spare:
+                spare.close()
+            cur, spare = _Warm(system), None
+        _POOL["cur"] = cur
+    if not (spare and spare.alive() and spare.system == system):
+        if spare:
+            spare.close()
+        _POOL["spare"] = _Warm(system)          # boots while this call runs
+    try:
+        return cur.ask(prompt, timeout)
+    except RuntimeError:
+        cur.close()
+        _POOL["cur"] = None
+        raise
+
+
+def shutdown():
+    for k in ("cur", "spare"):
+        if _POOL[k]:
+            _POOL[k].close()
+            _POOL[k] = None
+
+
+atexit.register(shutdown)
+
+
+def _run(system, prompt, tool_list="", timeout=TIMEOUT):
+    """One headless turn. Returns the model's text. Raises RuntimeError on any failure.
+    tool_list is both what exists and what is pre-approved: headless runs can't ask permission."""
+    if WARM and not tool_list:
+        try:
+            return _warm_run(system, prompt, timeout)
+        except RuntimeError as e:
+            if "longer than" in str(e):
+                raise
+            # a dead warm process falls through to a plain one-off call
+    cmd = _cmd(system, tool_list, stream=False)
     try:
         p = subprocess.run(cmd, input=prompt, capture_output=True, text=True, encoding="utf-8",
                            timeout=timeout, cwd=CACHE, env=_env())
@@ -303,7 +420,8 @@ def turn(v, message, force_tool=None):
                               card=dict(kind=tool, title=f"{tool} failed", rows=[], note=str(e)[:300], sources=[]),
                               data={}, final=True)
             card, say = result["card"], result["say"]
-            if mode == "model" and not result.get("final"):
+            # Buttons (BRIEF / PLAN) already have a good spoken line: skip the second call.
+            if mode == "model" and not result.get("final") and not force_tool:
                 try:
                     composed = _compose(v, message, tool, args, result)
                     if composed:
@@ -314,6 +432,17 @@ def turn(v, message, force_tool=None):
         HISTORY.append(dict(user=message, say=say, tool=tool, card=(card or {}).get("title")))
         return dict(say=say, card=card, tool=tool, mode=mode, badge=badge,
                     ms=int((time.time() - t0) * 1000), model=MODEL if mode == "model" else None)
+
+
+def prewarm(v):
+    """Boot a warm process at startup so even the first question is quick."""
+    if WARM and model_status()["ok"]:
+        with LOCK:
+            if not _POOL["spare"]:
+                try:
+                    _POOL["spare"] = _Warm(_system(v))
+                except (OSError, RuntimeError):
+                    pass
 
 
 def reset():

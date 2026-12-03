@@ -310,7 +310,7 @@ def plan_day(v, args):
             per_kind[k] = per_kind.get(k, 0) + 1
             kept.append(i)
     items = kept[:5]
-    say = f"{len(items)} things. First: {items[0]['title'].lower()}." if items else "Nothing pressing today."
+    say = f"{len(items)} things. First: {items[0]['title'][:1].lower() + items[0]['title'][1:]}." if items else "Nothing pressing today."
     return dict(say=say,
                 card=dict(kind="plan_day", title=f"Plan · {today:%a %d %b} · ordered by money",
                           rows=[_row(f"{k}. {i['title']}", i["why"], f"${i['money']:,}" if i["money"] else "",
