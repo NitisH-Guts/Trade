@@ -1,8 +1,10 @@
 # Who I am
 
 - Name: Guts. Call me Guts.
-- What I do: starting a YouTube Shorts channel from scratch — AI-generated shorts
-  and movie commentary/breakdown shorts. No other business yet; this grows as I learn.
+- What I do: run the YouTube Shorts channel **Berserk by Guts** (@GUTSSTown), started
+  December 2026. Berserk (Kentaro Miura's manga) told and explained in under a minute:
+  my own words, AI voiceover, original visuals — never manga pages or anime clips.
+- Series: Story in 60 seconds, Character breakdowns, Details you missed.
 - Clients: none yet. Brands that might sponsor the channel later.
 - How I want to be spoken to: short, dry, no preamble. Lead with the number or the
   name. Never say "Absolutely" or "Great question". If you don't know, say so in

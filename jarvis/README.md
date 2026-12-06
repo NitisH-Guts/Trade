@@ -79,6 +79,21 @@ as a follow-up. It keeps the last 10 turns. **new chat** clears them.
   symlinks. Real mode has no inbox or calendar connected yet, and it says so instead of pretending
   they're empty.
 
+### Your channel folder
+
+`data/new_channel.py` makes a starter notes folder for **Berserk by Guts**: the channel note, three
+series, ten first ideas in a running order, a script template, the copyright and AI rules, and how
+to log a posted short. Then it offers to switch JARVIS to that folder:
+
+```
+python3 jarvis\data\new_channel.py
+```
+
+It goes in `Documents\GUTSSTown` by default (or give it a folder), never overwrites a file you've
+edited, and refuses to put your notes inside this repo (the repo is public on GitHub). After you
+post a short, add a note to `Shorts\` with its `views`, `likes` and `subs`. Then "which short did best?"
+and PLAN use your real numbers.
+
 ## Who you are and what it remembers
 
 - **`CLAUDE.md`** is you: name, what you do, how you want to be spoken to, and the voice. Edit it by

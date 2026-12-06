@@ -301,6 +301,16 @@ def plan_day(v, args):
         if idea:
             items.append(dict(title=f"Script: {idea['title'].replace('Idea — ', '')}", money=0, node=idea["id"],
                               why=f"newest backlog idea in {best}"))
+    if not any(n["type"] == "short" for n in v.nodes):
+        # A brand-new channel: nothing posted yet, so the plan is to make the first shorts.
+        backlog = sorted((n for n in v.nodes if n["type"] == "idea" and n["status"] == "backlog"),
+                         key=lambda n: (n["nums"].get("order", 999), n["date"], n["rel"]))
+        for n in backlog[:2]:
+            items.append(dict(title=f"Script: {n['title'].replace('Idea — ', '')}", money=0, node=n["id"],
+                              why="nothing posted yet — script one of your first ideas"))
+        if backlog:
+            items.append(dict(title="Record, edit and post your first short", money=0, node=None,
+                              why="then log it in Shorts/ so I can track what works"))
     items.sort(key=lambda i: -i["money"])
     # A real day: at most two of any one kind of task, five in total.
     per_kind, kept = {}, []
@@ -310,7 +320,8 @@ def plan_day(v, args):
             per_kind[k] = per_kind.get(k, 0) + 1
             kept.append(i)
     items = kept[:5]
-    say = f"{len(items)} things. First: {items[0]['title'][:1].lower() + items[0]['title'][1:]}." if items else "Nothing pressing today."
+    first = items[0]["title"].replace("Script: ", "script ", 1) if items else ""
+    say = f"{len(items)} things. First, {first[:1].lower() + first[1:]}." if items else "Nothing pressing today."
     return dict(say=say,
                 card=dict(kind="plan_day", title=f"Plan · {today:%a %d %b} · ordered by money",
                           rows=[_row(f"{k}. {i['title']}", i["why"], f"${i['money']:,}" if i["money"] else "",
