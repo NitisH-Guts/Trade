@@ -94,6 +94,22 @@ edited, and refuses to put your notes inside this repo (the repo is public on Gi
 post a short, add a note to `Shorts\` with its `views`, `likes` and `subs`. Then "which short did best?"
 and PLAN use your real numbers.
 
+### Making a short from your own pictures
+
+`studio/make_short.py` turns a folder into a finished vertical Short: voiceover (George by
+default), a slow zoom on each picture, word-by-word captions, and an original low drone with hits.
+Nothing is uploaded; posting stays yours.
+
+```
+winget install Gyan.FFmpeg
+python3 jarvis\studio\make_short.py "C:\Users\you\Documents\GUTSSTown\Shorts\Who is Guts"
+```
+
+The folder needs `script.txt` (one line per scene) and your pictures (`1.jpg`, `2.jpg`, …). With one
+picture per line, each cut lands on that line's first word. It tells you how many ElevenLabs
+characters the voiceover will use and asks before spending them. Re-rendering with the same script
+reuses the voice for free. Rendering takes a minute or two.
+
 ## Who you are and what it remembers
 
 - **`CLAUDE.md`** is you: name, what you do, how you want to be spoken to, and the voice. Edit it by
@@ -169,5 +185,7 @@ agent/voice.py     ElevenLabs speak and listen
 agent/prompt.md    persona and the absolute rules
 ui/                index.html, graph.js, voice.js, app.js, styles.css
 data/generate_demo.py   the seeded demo world
+data/new_channel.py     your channel's starter notes
+studio/make_short.py    pictures + script -> finished Short
 tests/test_guardrails.py
 ```
