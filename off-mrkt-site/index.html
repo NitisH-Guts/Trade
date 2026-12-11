@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OFF MRKT · Specialty coffee in Green Park, New Delhi</title>
+<meta name="description" content="OFF MRKT is a neighbourhood specialty coffee spot in Green Park Extension, New Delhi. Playful, flavour-forward coffee and a short food menu. Open 11 AM to 10 PM.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#f6efe4; --paper:#fffaf2; --ink:#2a1a12; --muted:#6b5446;
+    --accent:#d9472b; --olive:#5d6b2f; --butter:#f2c46d; --line:#e4d6c3;
+    --radius:22px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:Inter,system-ui,sans-serif;background:var(--cream);color:var(--ink);line-height:1.6;-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+  h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.05;letter-spacing:-.02em}
+
+  /* preview ribbon — delete before going live */
+  .ribbon{background:var(--ink);color:var(--butter);text-align:center;font-size:13px;padding:8px 12px;letter-spacing:.02em}
+
+  nav{position:sticky;top:0;z-index:20;background:rgba(246,239,228,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+  .logo{font-family:Fraunces,serif;font-weight:900;font-size:24px;text-decoration:none;letter-spacing:-.01em}
+  .logo span{color:var(--accent)}
+  .links{display:flex;gap:26px;font-size:15px;font-weight:500}
+  .links a{text-decoration:none;opacity:.8}
+  .links a:hover{opacity:1;color:var(--accent)}
+  .btn{display:inline-flex;align-items:center;gap:8px;background:var(--ink);color:var(--paper);text-decoration:none;font-weight:600;font-size:15px;padding:13px 22px;border-radius:999px;transition:transform .15s,background .15s}
+  .btn:hover{transform:translateY(-2px);background:var(--accent)}
+  .btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
+  .btn.ghost:hover{background:var(--ink);color:var(--paper)}
+
+  /* hero */
+  .hero{padding:80px 0 70px;position:relative;overflow:hidden}
+  .hero .wrap{display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:center}
+  .kicker{display:inline-block;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.14em;color:var(--olive);margin-bottom:18px}
+  .hero h1{font-size:clamp(48px,7.5vw,96px);font-weight:900}
+  .hero h1 em{font-style:italic;color:var(--accent);padding-right:.12em}
+  .hero p{font-size:19px;color:var(--muted);max-width:520px;margin:24px 0 32px}
+  .cta{display:flex;gap:12px;flex-wrap:wrap}
+  .cup{aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 50% 50%,#6b3b22 0 38%,#8a5233 39% 44%,var(--paper) 45% 62%,var(--butter) 63% 100%);position:relative;box-shadow:0 30px 60px -20px rgba(42,26,18,.35)}
+  .cup::after{content:"";position:absolute;inset:30%;border-radius:50%;background:radial-gradient(ellipse at 50% 45%,rgba(255,250,242,.9) 0 18%,transparent 19%),radial-gradient(ellipse at 50% 60%,rgba(255,250,242,.7) 0 28%,transparent 29%)}
+  .sticker{position:absolute;right:4%;top:6%;background:var(--accent);color:var(--paper);font-family:Fraunces,serif;font-weight:700;font-size:15px;width:108px;height:108px;border-radius:50%;display:grid;place-items:center;text-align:center;line-height:1.15;transform:rotate(12deg);box-shadow:0 10px 20px -8px rgba(0,0,0,.3)}
+
+  /* marquee */
+  .marquee{background:var(--ink);color:var(--cream);overflow:hidden;white-space:nowrap;padding:16px 0;font-family:Fraunces,serif;font-size:22px;font-style:italic}
+  .marquee div{display:inline-block;animation:scroll 28s linear infinite}
+  .marquee span{margin:0 28px}
+  .marquee b{color:var(--butter);font-style:normal}
+  @keyframes scroll{to{transform:translateX(-50%)}}
+
+  section{padding:96px 0}
+  .head{max-width:640px;margin-bottom:48px}
+  .head h2{font-size:clamp(36px,5vw,56px);font-weight:700}
+  .head p{color:var(--muted);font-size:18px;margin-top:14px}
+
+  /* signatures */
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:30px;display:flex;flex-direction:column;gap:14px;transition:transform .2s}
+  .card:hover{transform:translateY(-4px)}
+  .swatch{height:150px;border-radius:16px;margin-bottom:6px}
+  .s1{background:linear-gradient(160deg,#f2c46d 0%,#b8743e 55%,#5a3320 100%)}
+  .s2{background:linear-gradient(160deg,#fffaf2 0%,#f3d9c6 30%,#c0392b 65%,#3b1f14 100%)}
+  .s3{background:repeating-linear-gradient(45deg,var(--olive) 0 14px,#6f7d3a 14px 28px)}
+  .card h3{font-size:26px}
+  .tag{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+  .card p{color:var(--muted)}
+
+  /* about */
+  .about{background:var(--paper);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .about .wrap{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center}
+  .big{font-family:Fraunces,serif;font-size:clamp(30px,4vw,44px);line-height:1.15;font-weight:500}
+  .big em{color:var(--accent)}
+  .facts{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .fact{border:1px solid var(--line);border-radius:18px;padding:22px;background:var(--cream)}
+  .fact b{display:block;font-family:Fraunces,serif;font-size:30px}
+  .fact span{font-size:14px;color:var(--muted)}
+
+  /* visit */
+  .visit .wrap{display:grid;grid-template-columns:.9fr 1.1fr;gap:40px;align-items:stretch}
+  .info{background:var(--ink);color:var(--cream);border-radius:var(--radius);padding:40px;display:flex;flex-direction:column;gap:26px}
+  .info h2{font-size:48px}
+  .row small{display:block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--butter);margin-bottom:4px}
+  .row p,.row a{font-size:18px;text-decoration:none}
+  .info .btn{background:var(--accent)}
+  .info .btn:hover{background:var(--butter);color:var(--ink)}
+  .map{border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);min-height:420px}
+  .map iframe{width:100%;height:100%;min-height:420px;border:0;filter:sepia(.25) saturate(.9)}
+
+  footer{padding:40px 0 110px;text-align:center;color:var(--muted);font-size:14px}
+  footer .logo{display:block;font-size:40px;color:var(--ink);margin-bottom:8px}
+
+  /* mobile action bar */
+  .bar{display:none}
+  @media (max-width:860px){
+    .links{display:none}
+    nav .btn{display:none}
+    .hero{padding:48px 0}
+    .hero .wrap,.about .wrap,.visit .wrap{grid-template-columns:1fr}
+    .hero .art{max-width:340px;margin:0 auto;width:100%;position:relative}
+    .cards{grid-template-columns:1fr}
+    section{padding:70px 0}
+    .bar{display:grid;grid-template-columns:1fr 1fr;gap:10px;position:fixed;left:12px;right:12px;bottom:12px;z-index:30}
+    .bar a{justify-content:center;box-shadow:0 10px 30px -8px rgba(0,0,0,.4)}
+  }
+</style>
+</head>
+<body>
+
+<div class="ribbon">Preview concept for OFF MRKT · not live</div>
+
+<nav>
+  <div class="wrap">
+    <a class="logo" href="#">OFF MRKT<span>.</span></a>
+    <div class="links">
+      <a href="#coffee">Coffee</a>
+      <a href="#about">About</a>
+      <a href="#visit">Visit</a>
+    </div>
+    <a class="btn" href="https://www.google.com/maps/search/?api=1&query=OFF+MRKT+G-48+Green+Park+Extension+New+Delhi" target="_blank" rel="noopener">Get directions →</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <span class="kicker">Specialty coffee · Green Park, New Delhi</span>
+      <h1>Coffee, a little <em>off</em> the usual.</h1>
+      <p>A neighbourhood coffee spot with a playful, flavour-forward take on specialty coffee, and a short food menu to go with it.</p>
+      <div class="cta">
+        <a class="btn" href="#coffee">See the signatures</a>
+        <a class="btn ghost" href="#visit">Find us</a>
+      </div>
+    </div>
+    <div class="art">
+      <div class="cup" role="img" aria-label="Top view of a latte"></div>
+      <div class="sticker">Open<br>11 AM–<br>10 PM</div>
+    </div>
+  </div>
+</header>
+
+<div class="marquee" aria-hidden="true">
+  <div>
+    <span>Burnt brown butter latte <b>✦</b></span><span>Cranberry espresso <b>✦</b></span><span>Vanilla cold foam <b>✦</b></span><span>Green Park Extension <b>✦</b></span>
+    <span>Burnt brown butter latte <b>✦</b></span><span>Cranberry espresso <b>✦</b></span><span>Vanilla cold foam <b>✦</b></span><span>Green Park Extension <b>✦</b></span>
+  </div>
+</div>
+
+<section id="coffee">
+  <div class="wrap">
+    <div class="head">
+      <h2>The cups people come back for.</h2>
+      <p>Classic espresso, done properly, then pushed somewhere new.</p>
+    </div>
+    <div class="cards">
+      <article class="card">
+        <div class="swatch s1"></div>
+        <span class="tag">Signature · hot or iced</span>
+        <h3>Burnt brown butter latte</h3>
+        <p>Nutty, toasty brown butter folded into espresso and milk. Rich without being sweet.</p>
+      </article>
+      <article class="card">
+        <div class="swatch s2"></div>
+        <span class="tag">Signature · iced</span>
+        <h3>Cranberry espresso</h3>
+        <p>Bright cranberry and espresso, finished with a soft cap of vanilla cold foam.</p>
+      </article>
+      <article class="card">
+        <div class="swatch s3"></div>
+        <span class="tag">Kitchen</span>
+        <h3>A short food menu</h3>
+        <p>A tight menu, veg and non-veg, made to go with whatever's in your cup.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="about" class="about">
+  <div class="wrap">
+    <p class="big">Not another copy-paste café. OFF MRKT is where Green Park comes for coffee that tastes like <em>someone had fun making it.</em></p>
+    <div class="facts">
+      <div class="fact"><b>11–10</b><span>Open every day*</span></div>
+      <div class="fact"><b>₹1,000</b><span>Approx. for two</span></div>
+      <div class="fact"><b>Veg + non-veg</b><span>Food menu</span></div>
+      <div class="fact"><b>Yellow Line</b><span>Near Green Park metro</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="visit" class="visit">
+  <div class="wrap">
+    <div class="info">
+      <h2>Come by.</h2>
+      <div class="row"><small>Address</small><p>G-48, Ground Floor, Block G,<br>Green Park Extension, New Delhi</p></div>
+      <div class="row"><small>Hours</small><p>11:00 AM – 10:00 PM</p></div>
+      <div class="row"><small>Call</small><a href="tel:+919892972256">+91 98929 72256</a></div>
+      <a class="btn" href="https://www.google.com/maps/search/?api=1&query=OFF+MRKT+G-48+Green+Park+Extension+New+Delhi" target="_blank" rel="noopener">Open in Google Maps →</a>
+    </div>
+    <div class="map">
+      <iframe loading="lazy" title="Map to OFF MRKT" src="https://maps.google.com/maps?q=OFF%20MRKT%2C%20G-48%20Green%20Park%20Extension%2C%20New%20Delhi&z=16&output=embed"></iframe>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <span class="logo">OFF MRKT<span style="color:var(--accent)">.</span></span>
+  Specialty coffee · Green Park Extension, New Delhi<br>
+  <small>*Hours may change on holidays. Call ahead.</small>
+</footer>
+
+<div class="bar">
+  <a class="btn" href="tel:+919892972256">Call</a>
+  <a class="btn" style="background:var(--accent)" href="https://www.google.com/maps/search/?api=1&query=OFF+MRKT+G-48+Green+Park+Extension+New+Delhi" target="_blank" rel="noopener">Directions</a>
+</div>
+
+</body>
+</html>
