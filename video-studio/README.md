@@ -1,0 +1,39 @@
+# Video studio
+
+Eight open-source video and animation tools, pinned to versions tested together, plus one script that installs everything in a fresh cloud session.
+
+## In a new session
+
+Tell Claude: **"run `bash video-studio/setup.sh`"**. It fetches the repos (git submodules) and installs all their dependencies. A full run takes about 15–25 minutes; to install only some parts, name them:
+
+```bash
+bash video-studio/setup.sh lemo manim
+```
+
+The parts are `system`, `lemo`, `remotion`, `manim`, `pixelfx`, `librosa`, `shotcraft`, `blender` and `rapier`. `system` covers ffmpeg 7, LaTeX, Blender, xvfb, uv and bun; run it first if you choose parts.
+
+The cloud environment's network must allow `johnvansickle.com`, `www.remotion.pro`, `huggingface.co` and `us.aws.cdn.hf.co`. The **Trade** environment already does.
+
+## What is here
+
+| Folder in `repos/` | What it does | Check it works |
+|---|---|---|
+| `lemomo-ai/lemo-opuscar` | Styled short films (watercolor and more) with voice and music | its skill: "make a 30-second watercolor film" |
+| `remotion-dev/remotion` | Videos written in React | `cd packages/core && bun run make` |
+| `ManimCommunity/manim` | Math animations, with LaTeX | `uv run manim --version` |
+| `patch-gg/pixelfx` | Pixel-art effects | `npm run check` |
+| `librosa/librosa` | Audio analysis (beats, tempo, spectra) | `.venv/bin/python -c "import librosa"` (run outside the repo folder) |
+| `Vincentwei1021/video-shotcraft` | Shot and storyboard toolkit | `npm test` |
+| `ahujasid/mcp-for-blender` | Lets Claude drive Blender (MCP server) | see below |
+| `pmndrs/react-three-rapier` | Physics for react-three-fiber 3D scenes | `corepack yarn build` |
+
+## Notes
+
+- **Voice:** ElevenLabs works through the session's connected key. The offline Kokoro voice is installed by the `lemo` part. Whisper (speech check) downloads its model on first use; keep `HF_HUB_DISABLE_XET=1` set.
+- **Blender MCP:** Blender needs a display, so start it on a virtual one:
+  `xvfb-run -a -s "-screen 0 1280x800x24" blender &`
+  The setup registers the `blender` MCP server with Claude Code; its tools appear in the *next* session. Until then, call tools directly:
+  `repos/ahujasid/mcp-for-blender/.venv/bin/python blender_mcp_call.py` (lists the tools), or
+  `... blender_mcp_call.py execute_blender_code '{"code": "..."}'`.
+- **Remotion:** `bun install` reports one failed package (`@electron/node-gyp`, a GitHub download the cloud proxy blocks). The script fetches it with git and patches it in, so this is expected.
+- Installed files (`node_modules`, `.venv`, models) stay out of git. Each new session reinstalls them with the script.
