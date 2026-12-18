@@ -1,6 +1,6 @@
 # Video studio
 
-Eight open-source video and animation tools, pinned to versions tested together, plus one script that installs everything in a fresh cloud session.
+Nine open-source video and animation tools, pinned to versions tested together, plus one script that installs everything in a fresh cloud session.
 
 ## In a new session
 
@@ -10,7 +10,7 @@ Tell Claude: **"run `bash video-studio/setup.sh`"**. It fetches the repos (git s
 bash video-studio/setup.sh lemo manim
 ```
 
-The parts are `system`, `lemo`, `remotion`, `manim`, `pixelfx`, `librosa`, `shotcraft`, `blender` and `rapier`. `system` covers ffmpeg 7, LaTeX, Blender, xvfb, uv and bun; run it first if you choose parts.
+The parts are `system`, `lemo`, `remotion`, `manim`, `pixelfx`, `librosa`, `shotcraft`, `blender`, `rapier` and `hyperframes`. `system` covers ffmpeg 7, LaTeX, Blender, xvfb, uv and bun; run it first if you choose parts.
 
 The cloud environment's network must allow `johnvansickle.com`, `www.remotion.pro`, `huggingface.co` and `us.aws.cdn.hf.co`. The **Trade** environment already does.
 
@@ -26,6 +26,7 @@ The cloud environment's network must allow `johnvansickle.com`, `www.remotion.pr
 | `Vincentwei1021/video-shotcraft` | Shot and storyboard toolkit | `npm test` |
 | `ahujasid/mcp-for-blender` | Lets Claude drive Blender (MCP server) | see below |
 | `pmndrs/react-three-rapier` | Physics for react-three-fiber 3D scenes | `corepack yarn build` |
+| `heygen-com/hyperframes` | Videos written in HTML, rendered to MP4 (HeyGen's CLI and skills) | `node packages/cli/bin/hyperframes.mjs doctor` |
 
 ## Notes
 

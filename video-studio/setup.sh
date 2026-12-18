@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Video studio: fetch the 8 pinned repos and install everything they need.
+# Video studio: fetch the 9 pinned repos and install everything they need.
 # Safe to run again: each step skips what is already done.
 #
 #   bash video-studio/setup.sh            everything
 #   bash video-studio/setup.sh lemo manim one or more parts, by name:
-#       system lemo remotion manim pixelfx librosa shotcraft blender rapier
+#       system lemo remotion manim pixelfx librosa shotcraft blender rapier hyperframes
 #
 # Network the cloud environment must allow (besides GitHub and the package registries):
 #   johnvansickle.com (ffmpeg 7), www.remotion.pro (a Remotion package),
@@ -16,7 +16,7 @@ R=$STUDIO/repos
 export PATH="$HOME/.local/bin:$HOME/.bun/bin:$PATH"
 export HF_HUB_DISABLE_XET=1          # the Xet CDN is not reachable from the cloud proxy
 
-PARTS=("$@"); [ ${#PARTS[@]} -eq 0 ] && PARTS=(system lemo remotion manim pixelfx librosa shotcraft blender rapier)
+PARTS=("$@"); [ ${#PARTS[@]} -eq 0 ] && PARTS=(system lemo remotion manim pixelfx librosa shotcraft blender rapier hyperframes)
 declare -A RESULT
 SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
 log() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
@@ -74,6 +74,10 @@ part_librosa()   {
     && (cd /tmp && "$R/librosa/librosa/.venv/bin/python" -c 'import librosa; print("librosa", librosa.__version__)')
 }
 part_shotcraft() { cd "$R/Vincentwei1021/video-shotcraft" && npm ci --no-audit --no-fund && (cd template && npm ci --no-audit --no-fund); }
+part_hyperframes() {
+  cd "$R/heygen-com/hyperframes" && bun install && git checkout -q -- bun.lock 2>/dev/null; bun run build \
+    && node packages/cli/bin/hyperframes.mjs doctor
+}
 part_rapier()    { cd "$R/pmndrs/react-three-rapier" && corepack yarn install --frozen-lockfile && corepack yarn build; }
 
 part_blender() {
