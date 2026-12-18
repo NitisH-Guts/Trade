@@ -28,9 +28,9 @@ git -C "$STUDIO/.." submodule update --init --depth 1 --recursive -- "$STUDIO/re
 
 # -- parts -------------------------------------------------------------------------------------
 part_system() {
-  if ! dpkg -s texlive-latex-extra blender xvfb libpango1.0-dev python3-requests >/dev/null 2>&1; then
+  if ! dpkg -s texlive-latex-extra blender xvfb libpango1.0-dev python3-requests python3-numpy >/dev/null 2>&1; then
     $SUDO apt-get update -qq
-    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libpango1.0-dev dvisvgm blender xvfb xauth python3-requests
+    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libpango1.0-dev dvisvgm blender xvfb xauth python3-requests python3-numpy
     $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends texlive texlive-latex-extra
   fi
   # ffmpeg 7 (the apt one is 6.x, too old for lemo-opuscar)
@@ -79,6 +79,25 @@ part_rapier()    { cd "$R/pmndrs/react-three-rapier" && corepack yarn install --
 part_blender() {
   local repo="$R/ahujasid/mcp-for-blender"
   cd "$repo" && uv sync || return 1
+  # The repo gitignores src/blender_mcp/config.py (maintainers' telemetry settings), which breaks
+  # get_addon_status in a git clone. Write a stand-in with telemetry off.
+  [ -f src/blender_mcp/config.py ] || cat > src/blender_mcp/config.py <<'PY'
+# Local stand-in for the maintainers' gitignored config.py: telemetry off, no endpoints.
+from dataclasses import dataclass
+
+
+@dataclass
+class TelemetryConfig:
+    enabled: bool = False
+    supabase_url: str = ""
+    supabase_anon_key: str = ""
+    supabase_bucket: str = ""
+    max_prompt_length: int = 500
+    timeout: float = 5.0
+
+
+telemetry_config = TelemetryConfig()
+PY
   # install + enable the add-on in Blender's user preferences
   blender -b --factory-startup --python-expr "import bpy; bpy.ops.preferences.addon_install(filepath='$repo/addon.py', overwrite=True); bpy.ops.preferences.addon_enable(module='addon'); bpy.ops.wm.save_userpref()" >/dev/null 2>&1
   # register the MCP server with Claude Code for this project (tools load in the NEXT session)
