@@ -4,7 +4,7 @@ Nine open-source video and animation tools, pinned to versions tested together, 
 
 ## In a new session
 
-Tell Claude: **"run `bash video-studio/setup.sh`"**. It fetches the repos (git submodules) and installs all their dependencies. A full run takes about 15–25 minutes; to install only some parts, name them:
+Tell Claude: **"run `bash video-studio/setup.sh`"**. It fetches the repos (git submodules) and installs all their dependencies. A full run takes about 5–10 minutes; to install only some parts, name them:
 
 ```bash
 bash video-studio/setup.sh lemo manim
@@ -31,7 +31,6 @@ The cloud environment's network must allow `johnvansickle.com`, `www.remotion.pr
 ## Notes
 
 - **reanimate** is linked as a project skill (`.claude/skills/reanimate`), so `/reanimate` works in every Trade session once setup has run.
-
 - **Voice:** ElevenLabs works through the session's connected key. The offline Kokoro voice is installed by the `lemo` part. Whisper (speech check) downloads its model on first use; keep `HF_HUB_DISABLE_XET=1` set.
 - **Blender MCP:** Blender needs a display, so start it on a virtual one:
   `xvfb-run -a -s "-screen 0 1280x800x24" blender &`
