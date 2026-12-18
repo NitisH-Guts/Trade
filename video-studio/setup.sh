@@ -4,7 +4,7 @@
 #
 #   bash video-studio/setup.sh            everything
 #   bash video-studio/setup.sh lemo manim one or more parts, by name:
-#       system lemo remotion manim pixelfx librosa shotcraft blender rapier reanimate
+#       system lemo remotion manim pixelfx librosa shotcraft blender rapier reanimate hyperframes
 #
 # Network the cloud environment must allow (besides GitHub and the package registries):
 #   johnvansickle.com (ffmpeg 7), www.remotion.pro (a Remotion package),
@@ -17,7 +17,7 @@ R=$STUDIO/repos
 export PATH="$HOME/.local/bin:$HOME/.bun/bin:$PATH"
 export HF_HUB_DISABLE_XET=1          # the Xet CDN is not reachable from the cloud proxy
 
-PARTS=("$@"); [ ${#PARTS[@]} -eq 0 ] && PARTS=(system lemo remotion manim pixelfx librosa shotcraft blender rapier reanimate)
+PARTS=("$@"); [ ${#PARTS[@]} -eq 0 ] && PARTS=(system lemo remotion manim pixelfx librosa shotcraft blender rapier reanimate hyperframes)
 declare -A RESULT
 SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
 log() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
@@ -77,6 +77,17 @@ part_librosa()   {
 part_shotcraft() { cd "$R/Vincentwei1021/video-shotcraft" && npm ci --no-audit --no-fund && (cd template && npm ci --no-audit --no-fund); }
 # reanimate is a Claude Code skill; .claude/skills/reanimate links to it. Its first-run install:
 part_reanimate() { bash "$R/NiazMorshed2007/reanimate/skills/reanimate/scripts/setup.sh"; }
+# HyperFrames: HTML -> MP4. Its skills are linked in .claude/skills; the pinned CLI goes on PATH as
+# `hyperframes` (skills that call `npx hyperframes` use the published npm release instead).
+part_hyperframes() {
+  local hf="$R/heygen-com/hyperframes"
+  cd "$hf" && bun install && git checkout -q -- bun.lock && bun run build >/dev/null || return 1
+  mkdir -p "$HOME/.local/bin"
+  printf '#!/bin/sh\nexec node "%s/packages/cli/bin/hyperframes.mjs" "$@"\n' "$hf" > "$HOME/.local/bin/hyperframes"
+  chmod +x "$HOME/.local/bin/hyperframes"
+  HYPERFRAMES_NO_UPDATE_CHECK=1 hyperframes telemetry disable >/dev/null
+  HYPERFRAMES_NO_UPDATE_CHECK=1 hyperframes --version
+}
 part_rapier()    { cd "$R/pmndrs/react-three-rapier" && corepack yarn install --frozen-lockfile && corepack yarn build; }
 
 part_blender() {

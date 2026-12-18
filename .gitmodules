@@ -34,3 +34,7 @@
 	path = video-studio/repos/NiazMorshed2007/reanimate
 	url = https://github.com/NiazMorshed2007/reanimate.git
 	shallow = true
+[submodule "video-studio/repos/heygen-com/hyperframes"]
+	path = video-studio/repos/heygen-com/hyperframes
+	url = https://github.com/heygen-com/hyperframes.git
+	shallow = true
