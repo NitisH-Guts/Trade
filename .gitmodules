@@ -30,3 +30,7 @@
 	path = video-studio/repos/pmndrs/react-three-rapier
 	url = https://github.com/pmndrs/react-three-rapier.git
 	shallow = true
+[submodule "video-studio/repos/NiazMorshed2007/reanimate"]
+	path = video-studio/repos/NiazMorshed2007/reanimate
+	url = https://github.com/NiazMorshed2007/reanimate.git
+	shallow = true

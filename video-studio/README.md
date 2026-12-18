@@ -1,18 +1,18 @@
 # Video studio
 
-Eight open-source video and animation tools, pinned to versions tested together, plus one script that installs everything in a fresh cloud session.
+Nine open-source video and animation tools, pinned to versions tested together, plus one script that installs everything in a fresh cloud session.
 
 ## In a new session
 
-Tell Claude: **"run `bash video-studio/setup.sh`"**. It fetches the repos (git submodules) and installs all their dependencies. A full run takes about 15–25 minutes; to install only some parts, name them:
+Tell Claude: **"run `bash video-studio/setup.sh`"**. It fetches the repos (git submodules) and installs all their dependencies. A full run takes about 5–10 minutes; to install only some parts, name them:
 
 ```bash
 bash video-studio/setup.sh lemo manim
 ```
 
-The parts are `system`, `lemo`, `remotion`, `manim`, `pixelfx`, `librosa`, `shotcraft`, `blender` and `rapier`. `system` covers ffmpeg 7, LaTeX, Blender, xvfb, uv and bun; run it first if you choose parts.
+The parts are `system`, `lemo`, `remotion`, `manim`, `pixelfx`, `librosa`, `shotcraft`, `blender`, `rapier` and `reanimate`. `system` covers ffmpeg 7, LaTeX, Blender, xvfb, uv and bun; run it first if you choose parts.
 
-The cloud environment's network must allow `johnvansickle.com`, `www.remotion.pro`, `huggingface.co` and `us.aws.cdn.hf.co`. The **Trade** environment already does.
+The cloud environment's network must allow `johnvansickle.com`, `www.remotion.pro`, `huggingface.co`, `us.aws.cdn.hf.co` and `cdn.playwright.dev`. The **Trade** environment already does.
 
 ## What is here
 
@@ -26,9 +26,11 @@ The cloud environment's network must allow `johnvansickle.com`, `www.remotion.pr
 | `Vincentwei1021/video-shotcraft` | Shot and storyboard toolkit | `npm test` |
 | `ahujasid/mcp-for-blender` | Lets Claude drive Blender (MCP server) | see below |
 | `pmndrs/react-three-rapier` | Physics for react-three-fiber 3D scenes | `corepack yarn build` |
+| `NiazMorshed2007/reanimate` | Claude Code skill: records an animation from a site, video, gif or Lottie, rebuilds it in your code and compares frame by frame | `/reanimate the hero entrance on https://example.com, into components/Hero.tsx` |
 
 ## Notes
 
+- **reanimate** is linked as a project skill (`.claude/skills/reanimate`), so `/reanimate` works in every Trade session once setup has run.
 - **Voice:** ElevenLabs works through the session's connected key. The offline Kokoro voice is installed by the `lemo` part. Whisper (speech check) downloads its model on first use; keep `HF_HUB_DISABLE_XET=1` set.
 - **Blender MCP:** Blender needs a display, so start it on a virtual one:
   `xvfb-run -a -s "-screen 0 1280x800x24" blender &`
