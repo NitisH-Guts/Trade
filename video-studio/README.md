@@ -1,6 +1,6 @@
 # Video studio
 
-Nine open-source video and animation tools, pinned to versions tested together, plus one script that installs everything in a fresh cloud session.
+Ten open-source video and animation tools, pinned to versions tested together, plus one script that installs everything in a fresh cloud session.
 
 ## In a new session
 
@@ -10,7 +10,7 @@ Tell Claude: **"run `bash video-studio/setup.sh`"**. It fetches the repos (git s
 bash video-studio/setup.sh lemo manim
 ```
 
-The parts are `system`, `lemo`, `remotion`, `manim`, `pixelfx`, `librosa`, `shotcraft`, `blender`, `rapier` and `reanimate`. `system` covers ffmpeg 7, LaTeX, Blender, xvfb, uv and bun; run it first if you choose parts.
+The parts are `system`, `lemo`, `remotion`, `manim`, `pixelfx`, `librosa`, `shotcraft`, `blender`, `rapier`, `reanimate` and `hyperframes`. `system` covers ffmpeg 7, LaTeX, Blender, xvfb, uv and bun; run it first if you choose parts.
 
 The cloud environment's network must allow `johnvansickle.com`, `www.remotion.pro`, `huggingface.co`, `us.aws.cdn.hf.co` and `cdn.playwright.dev`. The **Trade** environment already does.
 
@@ -27,10 +27,12 @@ The cloud environment's network must allow `johnvansickle.com`, `www.remotion.pr
 | `ahujasid/mcp-for-blender` | Lets Claude drive Blender (MCP server) | see below |
 | `pmndrs/react-three-rapier` | Physics for react-three-fiber 3D scenes | `corepack yarn build` |
 | `NiazMorshed2007/reanimate` | Claude Code skill: records an animation from a site, video, gif or Lottie, rebuilds it in your code and compares frame by frame | `/reanimate the hero entrance on https://example.com, into components/Hero.tsx` |
+| `heygen-com/hyperframes` | HeyGen's HTML-to-video framework: write HTML, CSS and GSAP, render deterministic MP4s; ships 9 agent skills | `hyperframes init demo --example blank --non-interactive`, then `hyperframes render` |
 
 ## Notes
 
 - **reanimate** is linked as a project skill (`.claude/skills/reanimate`), so `/reanimate` works in every Trade session once setup has run.
+- **HyperFrames** ships 9 project skills (`/hyperframes`, `/hyperframes-cli`, `/hyperframes-registry`, `/media-use`, `/reverse-any-video`, `/remotion-to-hyperframes`, `/slideshow`, `/style-sampling`, `/figma`). The pinned CLI is the `hyperframes` command; skills that call `npx hyperframes` use HeyGen's published npm release instead. Setup turns usage telemetry off.
 - **Voice:** ElevenLabs works through the session's connected key. The offline Kokoro voice is installed by the `lemo` part. Whisper (speech check) downloads its model on first use; keep `HF_HUB_DISABLE_XET=1` set.
 - **Blender MCP:** Blender needs a display, so start it on a virtual one:
   `xvfb-run -a -s "-screen 0 1280x800x24" blender &`
