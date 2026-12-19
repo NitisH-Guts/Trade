@@ -1,6 +1,6 @@
 # Video studio
 
-Ten open-source video and animation tools, pinned to versions tested together, plus one script that installs everything in a fresh cloud session.
+Eleven open-source video and animation tools, pinned to versions tested together, plus one script that installs everything in a fresh cloud session.
 
 ## In a new session
 
@@ -10,7 +10,7 @@ Tell Claude: **"run `bash video-studio/setup.sh`"**. It fetches the repos (git s
 bash video-studio/setup.sh lemo manim
 ```
 
-The parts are `system`, `lemo`, `remotion`, `manim`, `pixelfx`, `librosa`, `shotcraft`, `blender`, `rapier`, `reanimate` and `hyperframes`. `system` covers ffmpeg 7, LaTeX, Blender, xvfb, uv and bun; run it first if you choose parts.
+The parts are `system`, `lemo`, `remotion`, `manim`, `pixelfx`, `librosa`, `shotcraft`, `blender`, `rapier`, `reanimate`, `hyperframes` and `threejs`. `system` covers ffmpeg 7, LaTeX, Blender, xvfb, uv and bun; run it first if you choose parts.
 
 The cloud environment's network must allow `johnvansickle.com`, `www.remotion.pro`, `huggingface.co`, `us.aws.cdn.hf.co` and `cdn.playwright.dev`. The **Trade** environment already does.
 
@@ -28,6 +28,7 @@ The cloud environment's network must allow `johnvansickle.com`, `www.remotion.pr
 | `pmndrs/react-three-rapier` | Physics for react-three-fiber 3D scenes | `corepack yarn build` |
 | `NiazMorshed2007/reanimate` | Claude Code skill: records an animation from a site, video, gif or Lottie, rebuilds it in your code and compares frame by frame | `/reanimate the hero entrance on https://example.com, into components/Hero.tsx` |
 | `heygen-com/hyperframes` | HeyGen's HTML-to-video framework: write HTML, CSS and GSAP, render deterministic MP4s; ships 9 agent skills | `hyperframes init demo --example blank --non-interactive`, then `hyperframes render` |
+| `mrdoob/three.js` | The 3D library for the web (WebGL and WebGPU), built locally as `build/three.module.js` with all of `examples/jsm` addons | import `build/three.module.js` in a page; `npm run build` |
 
 ## Notes
 
@@ -40,4 +41,5 @@ The cloud environment's network must allow `johnvansickle.com`, `www.remotion.pr
   `repos/ahujasid/mcp-for-blender/.venv/bin/python blender_mcp_call.py` (lists the tools), or
   `... blender_mcp_call.py execute_blender_code '{"code": "..."}'`.
 - **Remotion:** `bun install` reports one failed package (`@electron/node-gyp`, a GitHub download the cloud proxy blocks). The script fetches it with git and patches it in, so this is expected.
+- **three.js** unit tests (`npm run test-unit`) load QUnit from `cdn.jsdelivr.net`, which the Trade environment does not allow; the library itself needs nothing from the network. Run tests with `PUPPETEER_EXECUTABLE_PATH=/opt/pw-browsers/chromium`.
 - Installed files (`node_modules`, `.venv`, models) stay out of git. Each new session reinstalls them with the script.
