@@ -4,7 +4,7 @@
 #
 #   bash video-studio/setup.sh            everything
 #   bash video-studio/setup.sh lemo manim one or more parts, by name:
-#       system lemo remotion manim pixelfx librosa shotcraft blender rapier reanimate hyperframes
+#       system lemo remotion manim pixelfx librosa shotcraft blender rapier reanimate hyperframes threejs
 #
 # Network the cloud environment must allow (besides GitHub and the package registries):
 #   johnvansickle.com (ffmpeg 7), www.remotion.pro (a Remotion package),
@@ -17,7 +17,7 @@ R=$STUDIO/repos
 export PATH="$HOME/.local/bin:$HOME/.bun/bin:$PATH"
 export HF_HUB_DISABLE_XET=1          # the Xet CDN is not reachable from the cloud proxy
 
-PARTS=("$@"); [ ${#PARTS[@]} -eq 0 ] && PARTS=(system lemo remotion manim pixelfx librosa shotcraft blender rapier reanimate hyperframes)
+PARTS=("$@"); [ ${#PARTS[@]} -eq 0 ] && PARTS=(system lemo remotion manim pixelfx librosa shotcraft blender rapier reanimate hyperframes threejs)
 declare -A RESULT
 SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
 log() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
@@ -88,6 +88,9 @@ part_hyperframes() {
   HYPERFRAMES_NO_UPDATE_CHECK=1 hyperframes telemetry disable >/dev/null
   HYPERFRAMES_NO_UPDATE_CHECK=1 hyperframes --version
 }
+# three.js: build/ is committed upstream, so rebuilding leaves the checkout clean. Puppeteer (tests only) uses the
+# machine's Chromium; the unit-test page also needs cdn.jsdelivr.net for QUnit.
+part_threejs()   { cd "$R/mrdoob/three.js" && PUPPETEER_SKIP_DOWNLOAD=1 npm ci --no-audit --no-fund && npm run build && git checkout -q -- build; }
 part_rapier()    { cd "$R/pmndrs/react-three-rapier" && corepack yarn install --frozen-lockfile && corepack yarn build; }
 
 part_blender() {

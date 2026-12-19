@@ -38,3 +38,7 @@
 	path = video-studio/repos/heygen-com/hyperframes
 	url = https://github.com/heygen-com/hyperframes.git
 	shallow = true
+[submodule "video-studio/repos/mrdoob/three.js"]
+	path = video-studio/repos/mrdoob/three.js
+	url = https://github.com/mrdoob/three.js.git
+	shallow = true
