@@ -14,6 +14,27 @@ The parts are `system`, `lemo`, `remotion`, `manim`, `pixelfx`, `librosa`, `shot
 
 The cloud environment's network must allow `johnvansickle.com`, `www.remotion.pro`, `huggingface.co`, `us.aws.cdn.hf.co` and `cdn.playwright.dev`. The **Trade** environment already does.
 
+## Skills
+
+Each tool is a Claude Code skill in `.claude/skills/`, like the trader skills: type `/name`, or just ask
+and the right one loads. Start with `/studio`, which says which tool fits each shot and runs a whole
+film across tools.
+
+| Skill | For |
+|-------|-----|
+| `/studio` | which tool for what, this machine's quirks, a whole film from plan to mix (includes `voice.py` for ElevenLabs narration) |
+| `/studio-3d` | three.js scenes with rapier physics and post-processing effects, rendered to MP4 by `render3d.mjs` (same frames every run) |
+| `/studio-blender` | Blender sets, headless (`template.py`) or live through the Blender MCP server |
+| `/studio-manim` | equations, graphs, diagrams and explainers |
+| `/studio-librosa` | tempo and beats; moves cuts onto the beat (`beats.py`) |
+| `/studio-animbase` | hand-painted Clawd character animation |
+| `/lemo-opuscar`, `/video-shotcraft`, `/pixelfx`, `/reanimate` | the repos' own skills, linked from their pinned copies |
+| `/remotion-best-practices`, `/remotion-create`, `/remotion-render`, `/remotion-captions` | Remotion's own skills |
+| `/hyperframes`, `/hyperframes-cli`, `/hyperframes-registry`, `/media-use`, `/figma`, `/reverse-any-video`, `/remotion-to-hyperframes`, `/slideshow`, `/style-sampling` | HyperFrames' own skills |
+
+The `studio-*` skills were written and tested here; the others come from the repos and move with their pins.
+`.claude/settings.json` points lemo-opuscar at its pinned copy (`LEMO_OPUSCAR_HOME`).
+
 ## What is here
 
 | Folder in `repos/` | What it does | Check it works |
