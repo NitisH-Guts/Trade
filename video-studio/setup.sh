@@ -4,7 +4,7 @@
 #
 #   bash video-studio/setup.sh            everything
 #   bash video-studio/setup.sh lemo manim one or more parts, by name:
-#       system lemo remotion manim pixelfx librosa shotcraft blender rapier reanimate hyperframes threejs
+#       system lemo remotion manim pixelfx librosa shotcraft blender rapier reanimate hyperframes threejs animbase postfx
 #
 # Network the cloud environment must allow (besides GitHub and the package registries):
 #   johnvansickle.com (ffmpeg 7), www.remotion.pro (a Remotion package),
@@ -17,7 +17,7 @@ R=$STUDIO/repos
 export PATH="$HOME/.local/bin:$HOME/.bun/bin:$PATH"
 export HF_HUB_DISABLE_XET=1          # the Xet CDN is not reachable from the cloud proxy
 
-PARTS=("$@"); [ ${#PARTS[@]} -eq 0 ] && PARTS=(system lemo remotion manim pixelfx librosa shotcraft blender rapier reanimate hyperframes threejs)
+PARTS=("$@"); [ ${#PARTS[@]} -eq 0 ] && PARTS=(system lemo remotion manim pixelfx librosa shotcraft blender rapier reanimate hyperframes threejs animbase postfx)
 declare -A RESULT
 SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
 log() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
@@ -91,7 +91,12 @@ part_hyperframes() {
 # three.js: build/ is committed upstream, so rebuilding leaves the checkout clean. Puppeteer (tests only) uses the
 # machine's Chromium; the unit-test page also needs cdn.jsdelivr.net for QUnit.
 part_threejs()   { cd "$R/mrdoob/three.js" && PUPPETEER_SKIP_DOWNLOAD=1 npm ci --no-audit --no-fund && npm run build && git checkout -q -- build; }
+# ClaudeAnimationBase: p5.js + p5.brush character kit (Clawd). Render with the machine's Chromium and software GL:
+#   CHROME_PATH=/opt/pw-browsers/chromium node render.mjs --clip --soft-gl --out=out/video.mp4
+part_animbase()  { cd "$R/JohnHeibel/ClaudeAnimationBase" && npm ci --no-audit --no-fund && test -f node_modules/p5.brush/package.json && echo ok; }
 part_rapier()    { cd "$R/pmndrs/react-three-rapier" && corepack yarn install --frozen-lockfile && corepack yarn build; }
+# react-postprocessing: Bloom, DOF, vignette, glitch... for react-three-fiber scenes (uses pnpm 11 via corepack).
+part_postfx()    { cd "$R/pmndrs/react-postprocessing" && COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm install --frozen-lockfile && COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm build; }
 
 part_blender() {
   local repo="$R/ahujasid/mcp-for-blender"
