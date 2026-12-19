@@ -43,6 +43,20 @@ You need Python 3.10+ and Claude Code, signed in to your Claude account.
    On Windows, `python` or `py` works too. It opens http://127.0.0.1:8730. The console prints
    three lines (notes indexed, the model, the voice), so you can see at a glance what's working.
 
+## One-click app (Windows)
+
+Run this once from the `Trade` folder:
+
+```
+python jarvis\app\install_shortcut.py
+```
+
+It puts a **JARVIS** icon on your Desktop and in the Start menu (right-click it in Start →
+*Pin to taskbar* for a taskbar button). Double-click it and JARVIS starts in the background,
+with no black console window, and opens in its own app window (Edge or Chrome app mode, no tabs).
+Close the window and JARVIS stops. If it won't start, the reason is in `jarvis\.cache\jarvis.log`.
+The first time you press MIC, the window asks for the microphone once and remembers it.
+
 ## Using it
 
 | | |
